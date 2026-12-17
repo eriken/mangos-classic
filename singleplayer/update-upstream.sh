@@ -36,8 +36,8 @@ for entry in "${FORKS[@]}"; do
   [[ -d "$dir/.git" ]] || die "no checkout at $dir"
   git -C "$dir" remote get-url upstream >/dev/null 2>&1 || die "$name has no upstream remote"
   [[ "$(git -C "$dir" branch --show-current)" == singleplayer ]] || die "$name is not on the singleplayer branch"
+  [[ ! -f "$dir/.git/MERGE_HEAD" ]] || die "$name is in the middle of a merge: finish it (commit) or git merge --abort"
   [[ -z "$(git -C "$dir" status --porcelain --untracked-files=no)" ]] || die "$name has uncommitted changes"
-  [[ ! -f "$dir/.git/MERGE_HEAD" ]] || die "$name is in the middle of a merge"
 done
 
 needs_db=no needs_build=no needs_client=no pushes=()
