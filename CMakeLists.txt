@@ -395,7 +395,9 @@ if(BUILD_GAME_SERVER OR BUILD_LOGIN_SERVER OR BUILD_EXTRACTORS)
 endif()
 
 if(BUILD_EXTRACTORS)
-  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^arm")
+  # The extractors were reported to segfault on ARM boards in 2020. Apple Silicon is
+  # tested and works (dbc, maps, vmaps and mmaps), so only other ARM targets are blocked.
+  if(CMAKE_SYSTEM_PROCESSOR MATCHES "^arm" AND NOT APPLE)
   set(BUILD_EXTRACTORS, OFF)
   message(STATUS "BUILD_EXTRACTORS forced to OFF.  Not supported on ARM architecture")
   else()
