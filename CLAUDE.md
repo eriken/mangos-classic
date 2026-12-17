@@ -32,18 +32,33 @@ and is never committed. Neither are credentials, beyond upstream's documented lo
 
 ## Build and run (macOS, Apple Silicon)
 
+Setup from scratch, in order (about 15 minutes; MySQL 8.4 from Homebrew must be running):
+
 ```sh
-singleplayer/build.sh [--clean]   # configure, build, install into <root>/server (about 4 min clean)
-singleplayer/configure.sh         # write <root>/server/etc/*.conf from upstream .dist + our overrides
+singleplayer/build.sh [--clean]                   # build and install into <root>/server (4-5 min clean)
+singleplayer/db.sh install [--force]              # databases from <root>/classic-db (3.5 min)
+WOW_DATA=/path/to/WoW/Data singleplayer/extract.sh [--force]   # dbc, maps, vmaps, mmaps (6 min)
+singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the background
 ```
 
 - `build.sh` builds with playerbots and the extractors, and points CMake at `<root>/playerbots`
   (`FETCHCONTENT_SOURCE_DIR_PLAYERBOTS`) instead of fetching upstream's moving `master`.
+- `db.sh` writes classic-db's (gitignored) `InstallFullDB.config` and runs its installer, with the
+  playerbots SQL from `<root>/playerbots/sql` (`PLAYERBOTS_SQL_PATH`, our classic-db change). It refuses
+  to replace existing databases without `--force`, which deletes every character and account.
+- `extract.sh` reads the client's `Data` folder (`WOW_DATA`, the variable benilla uses too) and writes
+  `<root>/server/data`. Each stage leaves a `.done-<stage>` marker and is skipped next time.
+- `server.sh start` runs `configure.sh` first, so the config always matches our overrides. mangosd
+  opens its port before it loads the world, so readiness is its `SERVER STARTUP TIME` log line: about
+  100 s on the first start (the bots' equipment cache), about 16 s after. `stop` takes about 20 s while
+  mangosd saves every bot.
 - Config: `singleplayer/config/<name>.conf` holds only the keys we change, each with its reason.
-  `configure.sh` fails on a key the `.dist` file lacks, so an upstream rename can't drop a setting
-  silently. Personal changes go in `<root>/server/etc/<name>.local.conf`, which wins and is not committed.
-- Still to come as scripts: database install (classic-db's `InstallFullDB.sh`), data extraction from the
-  client, start/stop.
+  `configure.sh` writes `<root>/server/etc/*.conf` from the `.dist` files plus those overrides, and fails
+  on a key the `.dist` file lacks, so an upstream rename can't drop a setting silently. Personal changes
+  go in `<root>/server/etc/<name>.local.conf`, which wins and is not committed.
+- Accounts: upstream's seeded local test accounts, password equal to the name: `ADMINISTRATOR` (GM
+  level 3), `GAMEMASTER`, `MODERATOR`, `PLAYER`.
+- Play: `cd <root>/benilla && WOW_DATA=/path/to/WoW/Data cargo run --release -p benilla`.
 
 ## What Phase 0 established (2026-12-17)
 
