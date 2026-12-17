@@ -3,7 +3,7 @@
 #
 # For each of mangos-classic, playerbots, classic-db and benilla:
 #   1. fetch upstream,
-#   2. fast-forward the default branch (master; main in benilla) to upstream's: it mirrors upstream,
+#   2. fast-forward the upstream branch (master; main in benilla), which only mirrors upstream,
 #   3. merge it into singleplayer, our branch.
 # A merge conflict stops the script with that repo mid-merge: resolve it (or git merge --abort)
 # and run the script again. Nothing is pushed.
@@ -19,7 +19,7 @@ ROOT="${WOW_CLASSIC_ROOT:-$(dirname "$REPO")}"
 DRY=no
 [[ "${1:-}" == --dry-run ]] && DRY=yes
 
-# name default-branch sql-paths (where a change means the databases need db.sh update)
+# name upstream-branch sql-paths (where a change means the databases need db.sh update)
 FORKS=(
   "mangos-classic master sql/"
   "playerbots master sql/"

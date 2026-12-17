@@ -14,7 +14,7 @@ holds the tooling, config defaults and docs for the whole set.
 | `mangos-classic/` | this repo: the server, plus `singleplayer/` | `origin` our fork, `upstream` cmangos |
 | `playerbots/` | fork of [cmangos/playerbots](https://github.com/cmangos/playerbots) | `origin` our fork, `upstream` cmangos |
 | `classic-db/` | fork of [cmangos/classic-db](https://github.com/cmangos/classic-db): world DB and its installer | `origin` our fork, `upstream` cmangos |
-| `benilla/` | fork of [benilla-dev/benilla](https://github.com/benilla-dev/benilla), the native 1.12.1 client we test with; its own `AGENTS.md` rules apply there; its default branch is `main` | `origin` our fork, `upstream` benilla-dev |
+| `benilla/` | fork of [benilla-dev/benilla](https://github.com/benilla-dev/benilla), the native 1.12.1 client we test with; its own `AGENTS.md` rules apply there; its upstream branch is `main` | `origin` our fork, `upstream` benilla-dev |
 | `server/` | build output and runtime: `bin/`, `etc/`, `data/`, `logs/`; not a repo | none |
 
 The game client's data (MPQs, and the dbc/maps/vmaps/mmaps extracted from them) lives outside every repo
@@ -22,9 +22,10 @@ and is never committed. Neither are credentials, beyond upstream's documented lo
 
 ## Branches and upstream
 
-- Each fork's default branch (`master`; `main` in benilla) mirrors upstream and carries nothing of ours. Our work is on `singleplayer`.
+- Our work is on `singleplayer`, the default branch on GitHub. Each fork's upstream branch (`master`;
+  `main` in benilla) mirrors upstream and carries nothing of ours.
 - Updating: `singleplayer/update-upstream.sh [--dry-run]` does it for all four forks: fetch upstream,
-  fast-forward the default branch, merge it into `singleplayer`, and stop on a conflict. It pushes
+  fast-forward the upstream branch, merge it into `singleplayer`, and stop on a conflict. It pushes
   nothing; it prints what to rebuild, update and test first. Merge, don't rebase: the branch is public.
 - Keep our changes small and separate, one concern per commit, so merges stay easy. General fixes (not
   single-player policy) are candidates to send upstream as pull requests; that shrinks what we carry.
