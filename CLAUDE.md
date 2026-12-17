@@ -23,8 +23,9 @@ and is never committed. Neither are credentials, beyond upstream's documented lo
 ## Branches and upstream
 
 - Each fork's default branch (`master`; `main` in benilla) mirrors upstream and carries nothing of ours. Our work is on `singleplayer`.
-- Updating: `git fetch upstream`, fast-forward `master` to `upstream/master`, then merge `master` into
-  `singleplayer`. Merge, don't rebase: the branch is public.
+- Updating: `singleplayer/update-upstream.sh [--dry-run]` does it for all four forks: fetch upstream,
+  fast-forward the default branch, merge it into `singleplayer`, and stop on a conflict. It pushes
+  nothing; it prints what to rebuild, update and test first. Merge, don't rebase: the branch is public.
 - Keep our changes small and separate, one concern per commit, so merges stay easy. General fixes (not
   single-player policy) are candidates to send upstream as pull requests; that shrinks what we carry.
 - Our own files live in `singleplayer/` and this file, so they never conflict with upstream.
@@ -37,6 +38,7 @@ Setup from scratch, in order (about 15 minutes; MySQL 8.4 from Homebrew must be 
 ```sh
 singleplayer/build.sh [--clean]                   # build and install into <root>/server (4-5 min clean)
 singleplayer/db.sh install [--force]              # databases from <root>/classic-db (3.5 min)
+singleplayer/db.sh update                         # after upstream SQL changes; keeps characters (1 min)
 WOW_DATA=/path/to/WoW/Data singleplayer/extract.sh [--force]   # dbc, maps, vmaps, mmaps (6 min)
 singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the background
 ```
@@ -46,6 +48,9 @@ singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the back
 - `db.sh` writes classic-db's (gitignored) `InstallFullDB.config` and runs its installer, with the
   playerbots SQL from `<root>/playerbots/sql` (`PLAYERBOTS_SQL_PATH`, our classic-db change). It refuses
   to replace existing databases without `--force`, which deletes every character and account.
+  `update` reinstalls only the world database, reruns the playerbots world SQL (it drops and recreates
+  its own tables) and applies core updates; playerbots *character* SQL holds bot data, so new files
+  there are applied by hand. Both back up characters and accounts to `<root>/server/backups` first.
 - `extract.sh` reads the client's `Data` folder (`WOW_DATA`, the variable benilla uses too) and writes
   `<root>/server/data`. Each stage leaves a `.done-<stage>` marker and is skipped next time.
 - `server.sh start` runs `configure.sh` first, so the config always matches our overrides. mangosd
@@ -74,15 +79,16 @@ singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the back
 
 ## Accuracy
 
-- Disputes about how 1.12.1 behaved are settled with evidence and recorded in `VANILLA.md` (to be
-  written): vMaNGOS source, Blizzard's Classic data (Wowhead Classic), 1.x patch notes, archived wikis.
+- Disputes about how 1.12.1 behaved are settled with evidence and recorded in `VANILLA.md`, which ranks
+  the sources (client data, Blizzard's own records, Classic data on Wowhead Classic, vMaNGOS, archived
+  wikis) and gives the format of an entry.
 - [vMaNGOS](https://github.com/vmangos/core) is a reference only. Its code diverged from CMaNGOS about ten
   years ago: read it, then write the change for CMaNGOS, crediting it in the commit. No cherry-picks.
 
 ## Plan
 
 0. Feasibility test: done.
-1. Forks, scripts and docs (in progress).
+1. Forks, scripts and docs: done.
 2. Bots for single player: party bots, numbers, behaviour.
 3. Accuracy and progression, with vMaNGOS as a reference.
 4. A headless test harness.
