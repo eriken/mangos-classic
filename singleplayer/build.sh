@@ -9,6 +9,10 @@
 # Usage: singleplayer/build.sh [--clean]
 #   --clean   delete the build folder first (a full rebuild, about 4 minutes on an M3 Pro)
 # Environment: WOW_CLASSIC_ROOT overrides <root>; BUILD_TYPE overrides RelWithDebInfo.
+#
+# The server is built with playerbots' test framework (GenerateBotTests, which upstream leaves off), so
+# singleplayer/bottest.sh can run bot tests on it. The define goes in through CMAKE_CXX_FLAGS, with
+# no source change to switch it on. Nothing runs unless a test is asked for.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -47,6 +51,7 @@ cmake -G Ninja -S "$REPO" -B "$BUILD" \
   -DCMAKE_BUILD_TYPE="$BUILD_TYPE" \
   -DCMAKE_INSTALL_PREFIX="$PREFIX" \
   -DBUILD_PLAYERBOTS=ON \
+  -DCMAKE_CXX_FLAGS=-DGenerateBotTests \
   -DBUILD_EXTRACTORS=ON \
   -DFETCHCONTENT_SOURCE_DIR_PLAYERBOTS="$PLAYERBOTS" \
   -DBoost_ARCHITECTURE=-arm64 \
