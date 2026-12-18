@@ -26,11 +26,12 @@
 #
 # Every line is timestamped. It says first whether the server was up or had to be started. While tests
 # run it prints each attempt's start, party (bot count; name, level, race, class, talent points per
-# tree and tank/healer role per bot) and verdict as they happen, and every --every seconds a status
-# report: how many tests wait, run and are done, and per running attempt its leader, age and step, or
-# while it fights: combat, target, the target's health and distance. An ABORT is retried by the
-# framework, up to three attempts in all. The summary, one line per attempt (so repeats of one test
-# stay apart), also goes to <root>/server/logs/bottest/<time>.txt.
+# tree and tank/healer role per bot), party deaths and revivals, and verdict as they happen, and every
+# --every seconds a status report: how many tests wait, run and are done, and per running attempt its
+# leader, age and step, or while it fights: combat, target, the target's health and distance. An ABORT
+# is retried by the framework, up to three attempts in all. The summary, per attempt (so repeats of
+# one test stay apart) its verdict, party, deaths and revivals, also goes to
+# <root>/server/logs/bottest/<time>.txt.
 set -euo pipefail
 
 REPO="$(cd "$(dirname "$0")/.." && pwd)"
@@ -145,12 +146,15 @@ say "Queued $expected test(s); status every $EVERY s."
 #   [TestAction] Bot <bot> starting test: <test>
 #   [TestAction] Bot <bot> cmd[<n>]: <command> => <RESULT> <message>
 #   [TestParty] <test> | <leader> | <count> bot(s): ...
+#   [TestDeath] <test> | <leader> | <bot> (<class>) died, last seen with ..., attacked by ...
+#   [TestRevive] <test> | <leader> | <bot> (<class>) revived after <n>s dead, ...
 #   [TestAction] Bot <bot> observing test <test>, elapsed <n>s, ..., combat: <yes|no>, target: <...>
 #   [TestAction] Bot <bot> test <VERDICT>: <message>
-# mode=events prints one line per start, party and verdict; mode=status one line per running
-# attempt; mode=summary one line per attempt, with its party.
+# mode=events prints one line per start, party, death, revival and verdict; mode=status one line per
+# running attempt; mode=summary one line per attempt, with its party, deaths and revivals.
 scan() {
   tail -c +"$(( offset + 1 ))" "$LOG" | awk -v mode="$1" -v hosts="$HOSTS" '
+    function toll(j) { return " [" deaths[j] + 0 " died, " revivals[j] + 0 " revived]" }
     BEGIN { n = split(hosts, a, " "); for (i = 1; i <= n; i++) ours[a[i]] = 1 }
     /^\[TestAction\] Bot [^ ]+ starting test: / {
       if (!($3 in ours)) next
@@ -171,6 +175,15 @@ scan() {
       if (mode == "events") print "party    " f[1] " (leader " f[2] "): " f[3]
       next
     }
+    /^\[Test(Death|Revive)\] / {
+      split($0, f, / \| /)
+      if (!(f[2] in att)) next
+      j = att[f[2]]; died = ($1 == "[TestDeath]")
+      if (died) deaths[j]++; else revivals[j]++
+      life[j] = life[j] "         " (died ? "death: " : "revival: ") f[3] "\n"
+      if (mode == "events") printf "%-8s %s (leader %s): %s\n", (died ? "death" : "revival"), test[j], lead[j], f[3]
+      next
+    }
     /^\[TestAction\] Bot [^ ]+ observing test / {
       if (!($3 in att)) next
       j = att[$3]; o = $0
@@ -182,14 +195,15 @@ scan() {
         d = t; sub(/^[^=]* HP=[^ ]* dist=/, "", d); sub(/ .*/, "", d)
         sub(/ HP=.*/, "", t); t = t " " hp " at " int(d + 0.5) " yd"
       } else sub(/ .*/, "", t)
-      fight[j] = "observing " e "s, combat " c ", target " t
+      p = o; sub(/.*, party: /, "", p); sub(/;.*/, "", p)
+      fight[j] = "observing " e "s, party " p "; leader " ($0 ~ /alive: no/ ? "dead" : "combat " c) ", target " t
       next
     }
     /^\[TestAction\] Bot [^ ]+ test [A-Z]+: / {
       if (!($3 in att)) next
       j = att[$3]; v = $5; sub(/:$/, "", v); m = $0; sub(/^[^:]*: /, "", m)
       verdict[j] = v; msg[j] = m; delete att[$3]
-      if (mode == "events") printf "%-8s %s (leader %s): %s\n", v, test[j], lead[j], m
+      if (mode == "events") printf "%-8s %s (leader %s): %s%s\n", v, test[j], lead[j], m, toll(j)
       next
     }
     END {
@@ -197,8 +211,9 @@ scan() {
         if (mode == "status" && !(j in verdict))
           print "  running  " test[j] " (leader " lead[j] "): " (j in fight ? fight[j] : "step: " step[j])
         if (mode == "summary") {
-          printf "%-8s %s (leader %s)%s\n", (j in verdict ? verdict[j] : "UNFINISHED"), test[j], lead[j], (j in msg ? ": " msg[j] : ", last step: " step[j])
+          printf "%-8s %s (leader %s)%s\n", (j in verdict ? verdict[j] : "UNFINISHED"), test[j], lead[j], (j in msg ? ": " msg[j] : ", last step: " step[j]) toll(j)
           if (j in party) print "         party: " party[j]
+          if (j in life) printf "%s", life[j]
         }
       }
     }'

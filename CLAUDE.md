@@ -97,9 +97,10 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   through mangosd's remote console (`singleplayer/ra.py`; `Ra.Enable` on 127.0.0.1 in our config,
   upstream's local `ADMINISTRATOR` account) and follows `rndbot runtest pending` until its tests are
   done. Every line is timestamped: whether the server was up or started; each attempt's start, party
-  (bot count; name, level, race, class, talent points per tree and tank/healer role per bot) and
-  verdict, from `server/logs/mangosd-stdout.log`; and every `--every` seconds (30) a status report
-  with each running attempt's step, or its combat state, target, target health and distance. It
+  (bot count; name, level, race, class, talent points per tree and tank/healer role per bot),
+  party deaths and revivals, and verdict with their counts, from `server/logs/mangosd-stdout.log`;
+  and every `--every` seconds (30) a status report with each running attempt's step, or how many of the party are alive and in combat, the distance to the
+  goal (reach tests), and the leader's combat state, target, target health and distance. It
   follows its own queue entries by position and their attempts by host bot, so tests others queue
   meanwhile, even of the same name, stay out. The summary (test and attempt counts, then one line per
   attempt) also goes to `<root>/server/logs/bottest/<time>.txt`. No backup or cleanup: the framework
@@ -116,6 +117,8 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 - Our playerbots changes for this, in `playerbot/strategy/tests/`, `PlayerbotMgr.cpp/.h` and
   `strategy/Engine.cpp`:
   - a `[TestParty]` log line when a test starts observing;
+  - `[TestDeath]` and `[TestRevive]` log lines for every party member during a test: who, health and
+    attackers on the tick before, how many are left alive;
   - a count on a list (`runtest ?<prefix> <n>`) raises the list's 200-line limit instead of picking
     random tests;
   - boss tests turn off the party's travel and roaming strategies after teleporting (new script
@@ -135,8 +138,25 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 - The scenarios are synthetic: GM teleport next to the boss, everything else within 500 yards killed,
   a scripted pull with leashing off, a fresh bot party with a bot as leader. They test the bots'
   combat AI against the real boss, not a dungeon run with you in the party.
-- Test parties get `gear=best`, so results are an optimistic ceiling. An ABORT (for example a bot that
-  died and never revived) is retried, up to three attempts. Results vary between runs: repeat a test
+- Creatures used to be updated only near a real player (a playerbots optimization in `Map::Update`), so
+  with only bots around they stood still and hardly hit: a party lowered to level 1 killed Emperor
+  Thaurissan without a death. Our `Map.cpp` change removes that, in dungeons and the open world. Cost
+  with 50 bots and nobody online, same uptime: 11% of a core before, 17% after. Dungeon
+  results from before it (2026-12-18) say nothing about survival. After it, Ragefire Chasm at +10: Taragaman 7 of 7 PASS and Bazzalan 1 of 1 (one death in
+  all); at `_min`, Thaurissan ABORT (three retries used) and Rivendare FAIL.
+- A boss test is lost only when the whole party is dead (FAIL, no retry); the fight goes on when the
+  leader dies. Dead members stay where they fell until someone resurrects them (script command
+  `party wait for resurrect`); by default a dead bot releases and revives outside the dungeon. Boss
+  tests before this change ended as ABORT, and were retried, when the leader died.
+- Bots recover from deaths in a dungeon (general behaviour, not only in tests): a dead bot stays where it
+  fell while a living group member there can resurrect it (priest, paladin, shaman; a druid with
+  Rebirth ready, in combat), for at most 3 minutes after the last fight, then releases as before. The
+  resurrector walks to any group member within sight, and a bot leader does not travel on meanwhile.
+  A healer that followed its dead leader used to fail every cast because it counted as moving
+  (`ResurrectPartyMemberAction::Execute`). Reach tests therefore no longer ABORT when the leader dies;
+  they FAIL on a wipe. With deaths forced, most were revived within 10-25 s.
+- Test parties get `gear=best`, so results are an optimistic ceiling. An ABORT (for example a
+  leader that left the dungeon) is retried, up to three attempts. Results vary between runs: repeat a test
   before drawing a conclusion.
 - First run (2026-12-18), Ragefire Chasm, Taragaman: `_max` PASS in 82 s; `_min` PASS on the second
   attempt; the +10 run FAIL (a bot stuck in combat with no target); `scenario_trash_` ABORT twice (the
