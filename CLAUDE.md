@@ -124,15 +124,26 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   - the `test` action is exempt from relevance multipliers (test builds only): a rogue's stealth
     multiplier zeroed it after Vanish, and the test stopped without ever timing out;
   - a verdict is credited to the queue entry whose host bot ran it, not the first in-flight entry of
-    that name; `pending` shows `host=<bot>` while in flight.
+    that name; `pending` shows `host=<bot>` while in flight;
+  - boss tests move the arrival point toward the boss until it has solid ground without lava or
+    slime within 4 yards (new script command `safe spot <entry>`): the computed point is interpolated
+    between travel nodes and can float over a drop. At Taragaman it was the lava pit's edge, and a
+    leader that stepped off took 605-610 lava damage (`EnvironmentalDamage.Min/Max`), killing every
+    host under about 600 health;
+  - the fight pull sends the boss at the party's tank (by spec), or else the member with the most
+    health, instead of the host; the observe line shows the host's health.
+- The scenarios are synthetic: GM teleport next to the boss, everything else within 500 yards killed,
+  a scripted pull with leashing off, a fresh bot party with a bot as leader. They test the bots'
+  combat AI against the real boss, not a dungeon run with you in the party.
 - Test parties get `gear=best`, so results are an optimistic ceiling. An ABORT (for example a bot that
   died and never revived) is retried, up to three attempts. Results vary between runs: repeat a test
   before drawing a conclusion.
 - First run (2026-12-18), Ragefire Chasm, Taragaman: `_max` PASS in 82 s; `_min` PASS on the second
   attempt; the +10 run FAIL (a bot stuck in combat with no target); `scenario_trash_` ABORT twice (the
   leader's quest/travel AI walked out of the instance). After the travel and stealth fixes, 8 runs
-  at +10: 7 PASS, 1 ABORT after three attempts, no hangs; every ABORT left is "Bot died: released to
-  graveyard and timed out in revive" (bots that die don't come back).
+  at +10: 7 PASS, 1 ABORT after three attempts, no hangs. Those ABORTs ("Bot died", which only means
+  the host died; nothing waits for a revive) were the lava; after the safe spot, 12 of 12 PASS on the
+  first attempt, with mage and hunter hosts.
 
 ## Accuracy
 
