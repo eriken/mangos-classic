@@ -184,5 +184,9 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 
 ## Working style
 
-Step by step, with a check-in between steps. Confirm before anything that leaves this machine (pushes,
-pull requests upstream) and before deleting anything.
+Step by step, with a check-in between steps. Confirm before pull requests upstream and before deleting
+anything.
+
+Commit and push each fix to `singleplayer` on our forks as soon as it is built and tested, without asking.
+When one investigation turns up several issues, treat each as its own piece of work: fix it, test it,
+commit and push it, then go on to the next. Don't let them pile up into one uncommitted stretch.
