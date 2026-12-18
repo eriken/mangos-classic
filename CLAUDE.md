@@ -44,6 +44,13 @@ WOW_DATA=/path/to/WoW/Data singleplayer/extract.sh [--force]   # dbc, maps, vmap
 singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the background
 ```
 
+Bot tests (see "Bot tests" below):
+
+```sh
+singleplayer/bottest.sh list [<category> [<word>...]]  # find tests: list dungeons ragefire
+singleplayer/bottest.sh <test>...                 # run them on the server (started if down, left up)
+```
+
 - `build.sh` builds with playerbots and the extractors, and points CMake at `<root>/playerbots`
   (`FETCHCONTENT_SOURCE_DIR_PLAYERBOTS`) instead of fetching upstream's moving `master`.
 - `db.sh` writes classic-db's (gitignored) `InstallFullDB.config` and runs its installer, with the
@@ -77,6 +84,55 @@ singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the back
   a typed confirmation; piping `DeleteAll` on stdin with only the user argument works. About 3.5 min.
 - Warden must be off for benilla (see `singleplayer/config/anticheat.conf`).
 - 50 random bots: about 6.5% CPU and 2.3 GB of memory; they move, level, earn money and change zones.
+
+## Bot tests
+
+playerbots ships a test framework (`playerbot/strategy/tests/`) that runs scripted scenarios with
+temporary bots and reports PASS, FAIL or ABORT, with no client. Upstream compiles it out unless
+`GenerateBotTests` is defined; `build.sh` defines it through `CMAKE_CXX_FLAGS` (no source change
+to switch it on), so the normal server can run tests. Nothing runs unless a test is asked for.
+
+- `bottest.sh` runs tests on the normal server, starting it if it is down; either way it stays up
+  afterwards (tests share the world with you). It sends `rndbot runtest <name>`
+  through mangosd's remote console (`singleplayer/ra.py`; `Ra.Enable` on 127.0.0.1 in our config,
+  upstream's local `ADMINISTRATOR` account) and follows `rndbot runtest pending` until its tests are
+  done. Every line is timestamped: whether the server was up or started; each attempt's start, party
+  (bot count; name, level, race, class, talent points per tree and tank/healer role per bot) and
+  verdict, from `server/logs/mangosd-stdout.log`; and every `--every` seconds (30) a status report
+  with each running attempt's step, or its combat state, target, target health and distance. It
+  follows its own queue entries by position and their attempts by host bot, so tests others queue
+  meanwhile, even of the same name, stay out. The summary (test and attempt counts, then one line per
+  attempt) also goes to `<root>/server/logs/bottest/<time>.txt`. No backup or cleanup: the framework
+  deletes its temporary bots (made on the random-bot accounts) itself.
+- About 14,400 tests: 8,100 quest, 2,400 character-creation, 1,050 movement, 930 dungeon and raid
+  boss scenarios (`scenario_boss_`, `scenario_reach_`, `scenario_trash_` + `<map>_<boss>`, each also
+  with `_min` for the dungeon's lowest level and `_max` for 60; plain is lowest + 10) and about 100 others.
+- `bottest.sh list` shows them as a tree (dungeons by dungeon and boss, quests by continent, zone and
+  quest) that folds into counts until it fits in 100 lines; words narrow it (`list quests elwynn`).
+  `singleplayer/bottest-list.py` does the grouping, from the client's Map, AreaTable and QuestSort dbc
+  files and the world database. It reads `<root>/server/logs/bottest/tests.txt`, asked from the server
+  once and again after a rebuild (or with `list --refresh`). A prefix given to run runs every match;
+  `"<prefix> <n>"` runs n random ones.
+- Our playerbots changes for this, in `playerbot/strategy/tests/`, `PlayerbotMgr.cpp/.h` and
+  `strategy/Engine.cpp`:
+  - a `[TestParty]` log line when a test starts observing;
+  - a count on a list (`runtest ?<prefix> <n>`) raises the list's 200-line limit instead of picking
+    random tests;
+  - boss tests turn off the party's travel and roaming strategies after teleporting (new script
+    command `party strategy <co|nc> <changes>`): in about 40% of runs a bot walked off toward a city
+    errand before the pull, where the boss could not reach it;
+  - the `test` action is exempt from relevance multipliers (test builds only): a rogue's stealth
+    multiplier zeroed it after Vanish, and the test stopped without ever timing out;
+  - a verdict is credited to the queue entry whose host bot ran it, not the first in-flight entry of
+    that name; `pending` shows `host=<bot>` while in flight.
+- Test parties get `gear=best`, so results are an optimistic ceiling. An ABORT (for example a bot that
+  died and never revived) is retried, up to three attempts. Results vary between runs: repeat a test
+  before drawing a conclusion.
+- First run (2026-12-18), Ragefire Chasm, Taragaman: `_max` PASS in 82 s; `_min` PASS on the second
+  attempt; the +10 run FAIL (a bot stuck in combat with no target); `scenario_trash_` ABORT twice (the
+  leader's quest/travel AI walked out of the instance). After the travel and stealth fixes, 8 runs
+  at +10: 7 PASS, 1 ABORT after three attempts, no hangs; every ABORT left is "Bot died: released to
+  graveyard and timed out in revive" (bots that die don't come back).
 
 ## Accuracy
 
