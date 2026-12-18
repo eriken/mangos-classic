@@ -123,7 +123,9 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
     random tests;
   - boss tests turn off the party's travel and roaming strategies after teleporting (new script
     command `party strategy <co|nc> <changes>`): in about 40% of runs a bot walked off toward a city
-    errand before the pull, where the boss could not reach it;
+    errand before the pull, where the boss could not reach it. Reach tests do the same for travel and
+    rpg: about half of the Horde leaders left Ragefire Chasm for Orgrimmar before the boss was set as
+    the destination (0 of 18 after it);
   - the `test` action is exempt from relevance multipliers (test builds only): a rogue's stealth
     multiplier zeroed it after Vanish, and the test stopped without ever timing out;
   - a verdict is credited to the queue entry whose host bot ran it, not the first in-flight entry of
