@@ -974,28 +974,8 @@ void Map::Update(const uint32& t_diff)
         if (!player || !player->IsInWorld() || !player->IsPositionValid())
             continue;
 
-#ifdef ENABLE_PLAYERBOTS
-        // For non-players only load the grid
-        if (!sPlayerbotAIConfig.disableBotOptimizations && !player->isRealPlayer())
-        {
-            CellPair center = MaNGOS::ComputeCellPair(player->GetPositionX(), player->GetPositionY()).normalize();
-            uint32 cell_id = (center.y_coord * TOTAL_NUMBER_OF_CELLS_PER_MAP) + center.x_coord;
-
-            if (!isCellMarked(cell_id))
-            {
-                Cell cell(center);
-                const uint32 x = cell.GridX();
-                const uint32 y = cell.GridY();
-                if (!cell.NoCreate() || loaded(GridPair(x, y)))
-                {
-                    EnsureGridLoaded(player->GetCurrentCell());
-                }
-            }
-
-            continue;
-        }
-#endif
-
+        // playerbots skips this visit for bots without a real player near, but then the creatures around them
+        // are not updated: they stand still and hardly fight back. Costs about 5% of a core for 50 bots.
         VisitNearbyCellsOf(player, grid_object_update, world_object_update);
 
         // If player is using far sight, visit that object too
