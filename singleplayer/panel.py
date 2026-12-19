@@ -147,6 +147,10 @@ class TestLog:
         if kind == "Boss" and (m := self.KILL.match(text)):
             attempt["bosses"].append(m[1])
             attempt["boss_count"] = int(m[3])
+            # The status line is up to 30 s old: without this the dead boss still shows as being fought.
+            for key in ("target", "target_hp", "goal"):
+                attempt["now"].pop(key, None)
+            attempt["now"]["killed"] = m[1]
         text = re.sub(r",? \d+s into the test", "", text)
         attempt["events"].append({"kind": kind.lower(), "at": int(at[1]) if at else None, "text": text})
         del attempt["events"][:-MAX_EVENTS]

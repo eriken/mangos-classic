@@ -244,7 +244,8 @@ function attempt(a) {
   if (a.deaths) facts.push(el("span", {}, count(a.deaths, "death")));
   if (running) {
     let doing = a.step;
-    if (a.elapsed != null) doing = now.target ? `${now.fighting ? "Fighting" : "Targeting"} ${now.target} (${now.target_hp}%)` : now.fighting ? "Fighting" : "Not fighting";
+    if (now.killed) doing = `${now.killed} killed`;
+    else if (a.elapsed != null) doing = now.target ? `${now.fighting ? "Fighting" : "Targeting"} ${now.target} (${now.target_hp}%)` : now.fighting ? "Fighting" : "Not fighting";
     facts.push(el("span", { className: "dim" }, doing));
     if (now.goal != null) facts.push(el("span", { className: "dim" }, `${now.goal} yd to go`));
   }
