@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server panel</title>
+<link rel="icon" href="data:,">
+<style>
+:root {
+  color-scheme: light dark;
+  --bg: light-dark(#f4f5f3, #161917);
+  --card: light-dark(#ffffff, #1f2320);
+  --line: light-dark(#dcdfd9, #343a35);
+  --text: light-dark(#1d221e, #e6e9e4);
+  --dim: light-dark(#5c655e, #9aa49c);
+  --accent: light-dark(#2f6b4f, #7cc4a0);
+  --on-accent: light-dark(#ffffff, #10201a);
+  --good: light-dark(#23744a, #6fcf97);
+  --bad: light-dark(#b3372b, #f0887c);
+  --warn: light-dark(#8a5a00, #e5b454);
+  --mono: ui-monospace, "SF Mono", Menlo, monospace;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
+header { background: var(--card); border-bottom: 1px solid var(--line); }
+.wrap { max-width: 1200px; margin: 0 auto; padding: 16px 24px; }
+header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+header .status { flex: 1; min-width: 220px; }
+h1 { font-size: 17px; margin: 0; }
+h2 { font-size: 15px; margin: 0 0 12px; }
+h2 span { color: var(--dim); font-weight: 400; }
+.dim { color: var(--dim); }
+.dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); margin-right: 8px; }
+.dot.running { background: var(--good); }
+.dot.starting, .dot.stopping, .dot.restarting { background: var(--warn); }
+main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; }
+@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
+section + section { margin-top: 28px; }
+button { font: inherit; font-size: 14px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line);
+  background: var(--card); color: var(--text); cursor: pointer; white-space: nowrap; }
+button:hover:not(:disabled) { border-color: var(--accent); }
+button:disabled { opacity: .5; cursor: default; }
+button.main { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+button.danger { background: var(--bad); border-color: var(--bad); color: var(--bg); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+input { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.notice { border: 1px solid var(--bad); border-radius: 8px; padding: 10px 14px; margin-bottom: 20px; background: var(--card);
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.notice.ok { border-color: var(--good); }
+.list { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
+.list > * + * { border-top: 1px solid var(--line); }
+.empty { padding: 14px; color: var(--dim); }
+.row { display: flex; align-items: center; gap: 12px; padding: 8px 14px; }
+.name { font: 13px/1.5 var(--mono); overflow-wrap: anywhere; flex: 1; min-width: 0; }
+details > summary { list-style: none; cursor: pointer; padding: 12px 14px; }
+details > summary::-webkit-details-marker { display: none; }
+details > summary:hover .name { color: var(--accent); }
+.top { display: flex; gap: 12px; align-items: baseline; }
+.facts { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.facts > :first-child { flex-basis: 100%; }
+.verdict { font-size: 13px; font-weight: 600; white-space: nowrap; }
+.PASS { color: var(--good); } .FAIL, .bad { color: var(--bad); } .ABORT, .STOPPED { color: var(--warn); }
+.pips { display: inline-flex; gap: 3px; margin-right: 6px; }
+.pips i { width: 14px; height: 7px; border-radius: 2px; border: 1px solid var(--accent); }
+.pips i.on { background: var(--accent); }
+.more { padding: 0 14px 14px; font-size: 14px; }
+.more table { border-collapse: collapse; margin-bottom: 12px; }
+.more td { padding: 2px 18px 2px 0; vertical-align: top; }
+.more .time { font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
+.search { display: flex; gap: 8px; margin-bottom: 8px; }
+.search input[type=search] { flex: 1; min-width: 0; }
+.search label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
+.search input[type=number] { width: 60px; }
+#tests { max-height: 70vh; overflow-y: auto; }
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); max-width: 420px; padding: 20px; }
+dialog::backdrop { background: rgb(0 0 0 / .45); }
+dialog div { display: flex; justify-content: flex-end; gap: 8px; }
+</style>
+</head>
+<body>
+<header><div class="wrap">
+  <div class="status"><h1><span class="dot" id="dot"></span><span id="status">Connecting…</span></h1></div>
+  <button id="start" class="main" hidden>Start server</button>
+  <button id="restart" hidden>Restart</button>
+  <button id="stop" hidden>Stop server</button>
+</div></header>
+<div class="wrap">
+  <div class="notice" id="lost" role="alert" hidden>The panel itself is not answering. Start it again with singleplayer/panel.py.</div>
+  <div class="notice" id="problem" role="alert" hidden></div>
+  <main>
+    <div>
+      <section><h2>Running <span id="running-count"></span></h2><div class="list" id="running"></div></section>
+      <section id="waiting-section" hidden><div class="top"><h2 style="flex:1">Waiting <span id="waiting-count"></span></h2>
+        <button id="cancel-all">Cancel all</button></div><div class="list" id="waiting"></div></section>
+      <section><h2>Finished <span id="finished-count"></span></h2><div class="list" id="finished"></div></section>
+    </div>
+    <section>
+      <h2>Run a test</h2>
+      <div class="search">
+        <input type="search" id="query" placeholder="Search, e.g. ragefire boss" aria-label="Search tests">
+        <label>Times <input type="number" id="times" min="1" max="20" value="1"></label>
+      </div>
+      <p class="dim" id="found" style="margin:0 0 8px;font-size:14px"></p>
+      <div class="notice" id="queued" role="status" hidden></div>
+      <div class="list" id="tests"></div>
+    </section>
+  </main>
+</div>
+<dialog id="confirm"><p id="confirm-text" style="margin-top:0"></p>
+  <div><button id="confirm-no">Keep it running</button><button id="confirm-yes" class="danger"></button></div></dialog>
+
+<script>
+const $ = id => document.getElementById(id);
+// Everything from the server goes in as text, never as HTML.
+function el(tag, props, ...children) {
+  const node = Object.assign(document.createElement(tag), props);
+  node.append(...children.filter(c => c != null && c !== false));
+  return node;
+}
+// A test's name, which may break after an underscore.
+const testName = text => el("span", { className: "name" }, ...text.split(/(?<=_)/).flatMap(part => [part, el("wbr")]));
+const clock = s => s == null ? "" : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
+const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
+let state = null, open = new Set(), shown = {};
+
+async function api(path, body) {
+  const answer = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json", "X-Panel": "1" }, body: JSON.stringify(body) });
+  const data = await answer.json();
+  if (!answer.ok) throw new Error(data.error);
+  return data;
+}
+
+// Redraw a list only when its data changed, so that scrolling and focus survive.
+function draw(id, data, nodes) {
+  const key = JSON.stringify(data);
+  if (shown[id] === key) return;
+  shown[id] = key;
+  $(id).replaceChildren(...nodes());
+}
+
+function attempt(a) {
+  const now = a.now, running = a.state === "running", facts = [];
+  if (a.boss_count) {
+    const pips = el("span", { className: "pips" });
+    for (let i = 0; i < a.boss_count; i++) pips.append(el("i", { className: i < a.bosses.length ? "on" : "" }));
+    facts.push(el("span", {}, pips, `${a.bosses.length} of ${a.boss_count} bosses`));
+  }
+  if (running && now.size) facts.push(el("span", { className: now.alive < now.size ? "bad" : "" }, `${now.alive} of ${now.size} alive`));
+  if (a.deaths) facts.push(el("span", {}, count(a.deaths, "death")));
+  if (running) {
+    let doing = a.step;
+    if (a.elapsed != null) doing = now.target ? `${now.fighting ? "Fighting" : "Targeting"} ${now.target} (${now.target_hp}%)` : now.fighting ? "Fighting" : "Not fighting";
+    facts.push(el("span", { className: "dim" }, doing));
+    if (now.goal != null) facts.push(el("span", { className: "dim" }, `${now.goal} yd to go`));
+  }
+  const more = el("div", { className: "more" });
+  if (a.party.length) more.append(el("table", {}, ...a.party.map(p => el("tr", {},
+    el("td", {}, p.name + (p.name === a.leader ? " (leader)" : "")),
+    el("td", { className: "dim" }, `${p.level} ${p.race} ${p.class}`), el("td", { className: "dim" }, p.role)))));
+  if (a.events.length) more.append(el("table", {}, ...a.events.map(e => el("tr", {},
+    el("td", { className: "time" }, clock(e.at)), el("td", { className: e.kind === "death" ? "bad" : e.kind === "boss" ? "PASS" : "" }, e.text)))));
+  if (!more.childNodes.length) more.append(el("span", { className: "dim" }, "No party or events logged yet."));
+  const node = el("details", { open: open.has(a.id) },
+    el("summary", {},
+      el("div", { className: "top" }, testName(a.test),
+        !running && el("span", { className: "verdict " + a.verdict }, a.verdict),
+        el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed))),
+      el("div", { className: "facts" },
+        el("span", { className: "dim" }, "Led by " + a.leader + (running || !a.message ? "" : ": " + a.message)), ...facts)),
+    more);
+  node.addEventListener("toggle", () => node.open ? open.add(a.id) : open.delete(a.id));
+  return node;
+}
+
+function show() {
+  const s = state.server, up = s.status === "running", busy = state.job?.running;
+  const label = { running: "Server running", starting: "Server starting…", stopping: "Server stopping…", restarting: "Server restarting…", stopped: "Server stopped" }[s.status];
+  const status = $("status"), uptime = up && s.uptime ? el("span", { className: "dim", style: "font-weight:400;font-size:15px" }, "  up " + s.uptime) : "";
+  status.replaceChildren(label, uptime);
+  $("dot").className = "dot " + s.status;
+  const any = s.mangosd || s.realmd;
+  $("start").hidden = !!any || busy; $("stop").hidden = !any && !busy; $("restart").hidden = !any && !busy;
+  $("stop").disabled = $("restart").disabled = busy;
+
+  const failed = state.job && state.job.ok === false ? `Could not ${state.job.action} the server:\n${state.job.output}` : null;
+  const problem = failed || state.problem;
+  $("problem").hidden = !problem; $("problem").textContent = problem || "";
+
+  const running = state.attempts.filter(a => a.state === "running"), finished = state.attempts.filter(a => a.state === "done").reverse();
+  draw("running", running, () => running.length ? running.map(attempt) : [el("div", { className: "empty" }, "No tests are running.")]);
+  draw("finished", finished, () => finished.length ? finished.map(attempt) : [el("div", { className: "empty" }, "Nothing has finished since the server started.")]);
+  $("running-count").textContent = running.length || "";
+  const passed = finished.filter(a => a.verdict === "PASS").length;
+  $("finished-count").textContent = finished.length ? `${passed} of ${finished.length} passed` : "";
+
+  const waiting = new Map();
+  for (const test of state.waiting) waiting.set(test, (waiting.get(test) || 0) + 1);
+  $("waiting-section").hidden = !waiting.size; $("waiting-count").textContent = state.waiting.length;
+  draw("waiting", state.waiting, () => [...waiting].map(([test, n]) => el("div", { className: "row" },
+    testName(test + (n > 1 ? ` × ${n}` : "")), el("button", { onclick: () => cancel(test) }, "Cancel"))));
+  for (const b of $("tests").querySelectorAll("button")) b.disabled = !up;
+}
+
+let timer;
+async function refresh() {
+  clearTimeout(timer);
+  const was = state?.server.status;
+  try {
+    state = await api("/api/state");
+    $("lost").hidden = true;
+    show();
+    if (was && was !== "running" && state.server.status === "running") search();
+  } catch (e) {
+    if (!(e instanceof TypeError)) console.error(e);
+    $("lost").hidden = false;
+  }
+  timer = setTimeout(refresh, 3000);
+}
+
+let asked = 0, note;
+function say(text, ok) {
+  $("queued").hidden = false; $("queued").className = "notice" + (ok ? " ok" : ""); $("queued").textContent = text;
+  clearTimeout(note); if (ok) note = setTimeout(() => $("queued").hidden = true, 6000);
+}
+async function search() {
+  const mine = ++asked, query = $("query").value;
+  localStorage.setItem("query", query);
+  try {
+    const r = await api("/api/tests?q=" + encodeURIComponent(query));
+    if (mine !== asked) return;
+    $("found").textContent = !r.total ? "The list of tests is made once the server runs." : !r.found ? "No test matches all these words."
+      : r.found > r.tests.length ? `${r.found} tests match; the first ${r.tests.length} are shown. Add a word to narrow it.` : `${count(r.found, "test")} match${r.found === 1 ? "es" : ""}.`;
+    $("tests").hidden = !r.found;
+    $("tests").replaceChildren(...r.tests.map(test => el("div", { className: "row" }, testName(test),
+      el("button", { disabled: state?.server.status !== "running", onclick: e => queue(test, e.target) }, "Run"))));
+  } catch (e) { say(e.message); }
+}
+async function queue(test, button) {
+  const times = $("times").valueAsNumber;
+  button.disabled = true;
+  try { await api("/api/run", { test, times }); say(`Queued ${test}${times > 1 ? ` ${times} times` : ""}.`, true); }
+  catch (e) { say(e.message); }
+  button.disabled = false;
+  refresh();
+}
+async function cancel(test) {
+  try { say((await api("/api/cancel", { test })).message, true); } catch (e) { say(e.message); }
+  refresh();
+}
+async function server(action) {
+  try { await api("/api/server", { action }); } catch (e) { say(e.message); }
+  refresh();
+}
+function ask(action) {
+  const n = state.attempts.filter(a => a.state === "running").length + state.waiting.length;
+  if (!n) return server(action);
+  $("confirm-text").textContent = `${n === 1 ? "One test is" : n + " tests are"} running or waiting. ${action === "stop" ? "Stopping" : "Restarting"} the server ends ${n === 1 ? "it" : "them"} without a result and clears the lists here.`;
+  $("confirm-yes").textContent = action === "stop" ? "Stop server" : "Restart server";
+  $("confirm-yes").onclick = () => { $("confirm").close(); server(action); };
+  $("confirm").showModal();
+}
+$("confirm-no").onclick = () => $("confirm").close();
+$("start").onclick = () => server("start");
+$("stop").onclick = () => ask("stop");
+$("restart").onclick = () => ask("restart");
+$("cancel-all").onclick = () => cancel("*");
+let typing;
+$("query").oninput = () => { clearTimeout(typing); typing = setTimeout(search, 200); };
+$("query").value = localStorage.getItem("query") ?? "ragefire";
+refresh().then(search);
+</script>
+</body>
+</html>
