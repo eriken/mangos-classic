@@ -231,6 +231,8 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 - Since 2026-12-19 they also have a real tank and healer: `HandleGroup` now passes the role it picked to the
   new bot, which chooses its talent build by it. Before, any build came out and most parties had no tank.
   Tanks are warriors and paladins; our builds have none for a tanking druid.
+- Five-player test parties have five different classes. Only a tank may double up: a Horde leader who is a
+  damage-dealing warrior still needs a warrior tank.
 - With nobody online, playerbots throttles bots, and until 2026-12-19 only a test's host was exempt: the
   rest of its party slept up to a minute at a time. Results and times from before that are pessimistic.
 - Lava, two changes (2026-12-19). (1) Bots do not path over steep ground (50-60 degrees), so on a ledge
