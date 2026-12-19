@@ -100,6 +100,15 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
 - Warden must be off for benilla (see `singleplayer/config/anticheat.conf`).
 - 50 random bots: about 6.5% CPU and 2.3 GB of memory; they move, level, earn money and change zones.
 
+## World bots
+
+Since 2026-12-19 the world holds 20 bots, 10 Alliance and 10 Horde, that started at level 1 and level by
+themselves: `DisableRandomLevels = 1` (nobody is handed a level, gear or a teleport) and
+`RandomBotAutoCreate = 0` (the server makes none). `singleplayer/worldbots.sh --delete-all` deletes all
+world bots and makes a fresh set; the list is in the script. Test bots are separate and only live for
+their test. With random levels off `PlayerbotFactory::Randomize` does nothing except for a bot created
+at a chosen level, which still needs its spells and skills.
+
 ## Bot tests
 
 playerbots ships a test framework (`playerbot/strategy/tests/`) that runs scripted scenarios with
