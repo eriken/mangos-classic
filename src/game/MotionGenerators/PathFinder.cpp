@@ -176,6 +176,39 @@ bool PathFinder::calculate(Vector3 const& start, Vector3 const& dest, bool force
     updateFilter();
 
     BuildPolyPath(start, dest);
+
+#ifdef ENABLE_PLAYERBOTS
+    // Bots avoid steep ground, which real players can walk. Some ledges have no other way off, and a bot
+    // there got a straight line to its destination instead of a path, through lava if need be. When a bot
+    // gets nowhere, look again with steep ground, and keep that path if it reaches the destination.
+    if (m_sourceUnit && m_sourceUnit->IsPlayer() && static_cast<Player const*>(m_sourceUnit)->GetPlayerbotAI() &&
+            (m_filter.getExcludeFlags() & NAV_GROUND_STEEP) &&
+            ((m_type & PATHFIND_NOPATH) || ((m_type & PATHFIND_INCOMPLETE) && (getActualEndPosition() - start).length() < 10.0f)))
+    {
+        PointsArray const points = m_pathPoints;
+        Vector3 const actualEnd = getActualEndPosition();
+        PathType const type = m_type;
+        uint16 const includeFlags = m_filter.getIncludeFlags();
+        uint16 const excludeFlags = m_filter.getExcludeFlags();
+
+        m_filter.setIncludeFlags(includeFlags | NAV_GROUND_STEEP);
+        m_filter.setExcludeFlags(excludeFlags & ~NAV_GROUND_STEEP);
+        clear();
+        setEndPosition(dest);
+        BuildPolyPath(start, dest);
+        m_filter.setIncludeFlags(includeFlags);
+        m_filter.setExcludeFlags(excludeFlags);
+
+        if (m_type != PATHFIND_NORMAL)
+        {
+            clear();
+            m_pathPoints = points;
+            setActualEndPosition(actualEnd);
+            m_type = type;
+        }
+    }
+#endif
+
     return true;
 }
 
