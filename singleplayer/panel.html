@@ -79,13 +79,13 @@ nav a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radi
 nav a:hover { color: var(--text); }
 nav a[aria-current] { color: var(--text); background: var(--bg); font-weight: 600; }
 select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
-.browse { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.browse { grid-template-columns: 290px minmax(0, 1fr); }
 .browse section { margin: 0; }
 @media (max-width: 860px) { .browse { grid-template-columns: minmax(0, 1fr); } }
 .results { max-height: 75vh; overflow-y: auto; }
 a.pick { display: block; padding: 8px 14px; color: inherit; text-decoration: none; }
 a.pick:hover, a.pick[aria-current] { background: var(--bg); }
-a.pick b, .gear a { font-weight: 600; }
+a.pick b { font-weight: 600; }
 .sub { font-size: 14px; color: var(--dim); }
 .sheet { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
 .sheet h2 { font-size: 20px; margin: 0; }
@@ -97,12 +97,50 @@ a.pick b, .gear a { font-weight: 600; }
 .sheet td.num { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sheet a { text-decoration: none; }
 .sheet a:hover { text-decoration: underline; }
-.things { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 32px; }
 .effect { color: var(--good); }
 .poor { color: var(--dim); } .common { color: var(--text); }
 .uncommon { color: light-dark(#1b7a12, #4fd83f); } .rare { color: light-dark(#0059b8, #5aa7ff); }
 .epic { color: light-dark(#8427c4, #c583f5); } .legendary, .artifact { color: light-dark(#b05400, #ff9d3c); }
+/* A character, as in an armory: always dark, like the client's own art. */
+.who { display: flex; justify-content: space-between; gap: 4px 24px; margin-bottom: 14px; }
+.who > * { min-width: 0; }
+.who h2 { font-size: 24px; line-height: 1.2; }
+.who > :last-child { text-align: right; }
+.plate { color-scheme: dark; color: var(--text); background: #12110f; border-radius: 8px; position: relative; overflow: hidden; container-type: inline-size; }
+.plate .scene { position: absolute; inset: 0; background: center top / auto 100% no-repeat; -webkit-mask: linear-gradient(90deg, transparent 18%, #000 38%, #000 62%, transparent 82%);
+  mask: linear-gradient(90deg, transparent 18%, #000 38%, #000 62%, transparent 82%); opacity: .75; }
+.dolls { position: relative; display: grid; grid-template: "left stage right" 1fr "hands hands hands" auto / minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 4px; padding: 16px; }
+.slots { display: flex; flex-direction: column; gap: 8px; }
+.slots.right { grid-area: right; } .slots.left { grid-area: left; }
+.slots.hands { grid-area: hands; flex-direction: row; justify-content: center; margin-top: 12px; }
+.stage { grid-area: stage; width: 100%; height: 100%; min-height: 420px; cursor: grab; touch-action: pan-y; display: block; border-radius: 6px; }
+.stage:active { cursor: grabbing; }
+.no-model { grid-area: stage; align-self: center; text-align: center; font-size: 14px; padding: 12px; }
+.slot { display: flex; gap: 9px; align-items: center; min-width: 0; height: 46px; text-decoration: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
+.slots.right .slot { flex-direction: row-reverse; text-align: right; }
+.slot .label { min-width: 0; font-size: 13px; line-height: 1.25; }
+.slot .label b { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
+.slot .label small { font-size: 12px; color: var(--dim); }
+.slot:hover b { text-decoration: underline; }
+.icon { flex: none; width: 46px; height: 46px; border: 2px solid currentColor; border-radius: 6px; background: #1c1a17 center / 112% no-repeat; position: relative; display: block; }
+.icon.empty { border-color: #3c3831; padding: 0; opacity: .7; }
+.icon.small { width: 38px; height: 38px; }
+.icon .n { position: absolute; right: 2px; bottom: 0; color: #fff; font: 600 12px/1.2 system-ui, sans-serif; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 2px #000; }
+.slots.hands .slot { max-width: 210px; }
+@container (max-width: 620px) {
+  .slots:not(.hands) .label { display: none; }
+  .dolls { grid-template-columns: 46px minmax(0, 1fr) 46px; padding: 12px; }
+}
+@container (max-width: 520px) { .slots.hands .label { display: none; } }
+.pack { display: flex; flex-wrap: wrap; gap: 5px; }
+.pack a { display: block; }
+.pick.with-icon { display: flex; gap: 10px; align-items: center; }
+.heading { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; }
+.sheet td .up { color: var(--good); font-size: 13px; }
+#tip { position: fixed; z-index: 5; width: max-content; max-width: 320px; pointer-events: none; color-scheme: dark; color: var(--text); background: #14171cf5; border: 1px solid #555b66;
+  border-radius: 6px; padding: 10px 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 24px rgb(0 0 0 / .4); }
+#tip b { font-size: 15px; } #tip p { margin: 2px 0; }
 dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); max-width: 420px; padding: 20px; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog div { display: flex; justify-content: flex-end; gap: 8px; }
@@ -157,6 +195,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
     <section id="items-sheet"></section>
   </main>
 </div>
+<div id="tip" role="tooltip" hidden></div>
 <dialog id="confirm"><p id="confirm-text" style="margin-top:0"></p>
   <div><button id="confirm-no">Keep it running</button><button id="confirm-yes" class="danger"></button></div></dialog>
 
@@ -321,7 +360,6 @@ $("cancel-all").onclick = () => cancel("*");
 
 const money = c => c ? [[Math.floor(c / 10000), "g"], [Math.floor(c / 100) % 100, "s"], [c % 100, "c"]].filter(([n]) => n).map(([n, u]) => n.toLocaleString("en") + u).join(" ") : "no money";
 const played = s => s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.floor(s / 60)}m`;
-const itemLink = i => el("a", { href: "#items/" + i.id, className: i.quality }, i.name + (i.count > 1 ? ` × ${i.count}` : ""));
 const table = (rows) => el("table", {}, ...rows.map(cells => el("tr", {}, ...cells)));
 
 const kinds = {
@@ -334,25 +372,96 @@ const kinds = {
   items: {
     path: () => "/api/items?q=",
     none: "No item matches.", hint: "Choose an item to see its details.",
-    row: i => [el("b", { className: i.quality }, i.name), el("div", { className: "sub" }, [i.slot, `item level ${i.level}`, i.required && `requires ${i.required}`].filter(Boolean).join(", "))],
+    row: i => [icon(i, "small"), el("div", {}, el("b", { className: i.quality }, i.name), el("div", { className: "sub" }, [i.slot, `item level ${i.level}`, i.required && `requires ${i.required}`].filter(Boolean).join(", ")))],
     sheet: itemSheet,
   },
 };
 
+// The client's pictures and the 3D character; without the game client the page goes on without them.
+const art = import("/panel_model.js");
+function picture(node, name) {
+  art.then(a => a.pictureUrl(name)).then(url => url && (node.style.backgroundImage = `url("${url}")`));
+  return node;
+}
+const icon = (i, size = "") => picture(el("span", { className: `icon ${size} ${i.quality}` }, i.count > 1 && el("span", { className: "n" }, String(i.count))), `Interface\\Icons\\${i.icon || "INV_Misc_QuestionMark"}.blp`);
+
+// An item's details beside the pointer, with what this one has of its own: suffix and enchantment.
+const details = new Map();
+let tipped = null;
+function tip(node, i) {
+  const show = async () => {
+    tipped = node;
+    if (!details.has(i.id)) details.set(i.id, api("/api/items/" + i.id));
+    const d = await details.get(i.id).catch(() => { details.delete(i.id); return null; });
+    if (!d || tipped !== node || !node.isConnected) return;
+    const own = i.bonuses?.length ? d.effects.filter(e => !e.startsWith("Gets a random suffix")) : d.effects;
+    $("tip").replaceChildren(el("b", { className: i.quality }, i.name), el("p", { className: "dim" }, "Item level " + d.level), ...d.lines.map(l => el("p", {}, l)),
+      ...[...(i.bonuses || []), i.enchant && "Enchanted: " + i.enchant, ...own].filter(Boolean).map(e => el("p", { className: "effect" }, e)),
+      d.quote && el("p", { className: "dim" }, `“${d.quote}”`), d.price && el("p", { className: "dim" }, "Sells for " + money(d.price)));
+    $("tip").hidden = false;
+    const at = node.getBoundingClientRect(), { width, height } = $("tip").getBoundingClientRect();
+    const right = at.right + 10 + width < innerWidth;
+    $("tip").style.left = Math.max(8, right ? at.right + 10 : at.left - width - 10) + "px";
+    $("tip").style.top = Math.max(8, Math.min(at.top, innerHeight - height - 8)) + "px";
+  };
+  node.onmouseenter = node.onfocus = show;
+  node.onmouseleave = node.onblur = hideTip;
+  return node;
+}
+function hideTip() { tipped = null; $("tip").hidden = true; }
+addEventListener("scroll", hideTip, true);
+
+// Equipment slots by side, with the picture of each when it is empty.
+const SIDES = { left: [[0, "Head"], [1, "Neck"], [2, "Shoulder"], [14, "Chest"], [4, "Chest"], [3, "Shirt"], [18, "Tabard"], [8, "Wrists"]],
+  right: [[9, "Hands"], [5, "Waist"], [6, "Legs"], [7, "Feet"], [10, "Finger"], [11, "Finger"], [12, "Trinket"], [13, "Trinket"]],
+  hands: [[15, "MainHand"], [16, "SecondaryHand"], [17, "Ranged"]] };
+let stopModel = null, modelTurn = 0;
+function leaveModel() { modelTurn++; stopModel?.(); stopModel = null; }
+
+function plate(c) {
+  const dolls = el("div", { className: "dolls" }), scene = el("div", { className: "scene" });
+  const canvas = el("canvas", { className: "stage", tabIndex: 0 });
+  canvas.setAttribute("role", "img");
+  canvas.setAttribute("aria-label", `${c.name} in 3D. Drag or use the arrow keys to turn.`);
+  for (const [side, slots] of Object.entries(SIDES)) dolls.append(el("div", { className: "slots " + side }, ...slots.map(([place, empty]) => {
+    const i = c.worn.find(w => w.place === place);
+    if (!i) return el("div", { className: "slot" }, picture(el("span", { className: "icon empty" }), `Interface\\PaperDoll\\UI-PaperDoll-Slot-${empty}.blp`));
+    return tip(el("a", { className: "slot", href: "#items/" + i.id }, icon(i), el("span", { className: "label" }, el("b", { className: i.quality }, i.name),
+      el("small", {}, [i.slot, i.level].join(" ")))), i);
+  })));
+  dolls.append(canvas);
+  leaveModel();
+  const mine = modelTurn;
+  art.then(async a => {
+    if (c.look.background) a.backdropUrl(c.look.background).then(url => scene.style.backgroundImage = `url("${url}")`, () => {});
+    const stop = await a.show(canvas, c.look);
+    if (mine === modelTurn) stopModel = stop; else stop();
+  }).catch(e => { console.error(e); canvas.replaceWith(el("p", { className: "no-model dim" }, "The 3D character can’t be shown. It needs the game client’s files; see the top of singleplayer/panel.py.")); });
+  return el("div", { className: "plate" }, scene, dolls);
+}
+
 function characterSheet(c) {
   const spec = c.talents.map(t => t.points).join("/"), main = c.talents.reduce((a, b) => b.points > a.points ? b : a, { points: 0 });
   const test = state?.attempts.find(a => a.state === "running" && a.party.some(p => p.name === c.name));
-  const sheet = el("div", { className: "sheet" }, el("h2", {}, c.name),
-    test && el("p", { className: "sub" }, "In a test: ", el("a", { href: "#tests" }, test.test), `, led by ${test.leader}`),
-    el("p", {}, `Level ${c.level} ${c.race} ${c.class}` + (main.points ? `, ${main.name} (${spec})` : "")),
-    el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place, c.guild && `<${c.guild}>`].filter(Boolean).join(", ")),
-    el("p", { className: "sub" }, `${money(c.money)}, played ${played(c.played)}`),
-    c.online && el("p", { className: "sub" }, "The server saves online characters now and then, so this can be some minutes old."));
-  sheet.append(el("h3", {}, "Gear"), c.worn.length ? table(c.worn.map(i => [el("td", { className: "dim" }, i.slot),
-    el("td", {}, itemLink(i), ...[i.enchant, ...i.bonuses].filter(Boolean).map(e => el("div", { className: "effect" }, e))),
-    el("td", { className: "num dim" }, i.level)])) : el("p", { className: "dim" }, "Wears nothing."));
+  const counted = c.worn.filter(i => i.place !== 3 && i.place !== 18);  // a shirt and a tabard have no say in it
+  const sheet = el("div", { className: "sheet" }, el("div", { className: "who" },
+    el("div", {}, el("h2", {}, c.name), c.guild && el("p", { className: "sub" }, `<${c.guild}>`),
+      el("p", {}, `Level ${c.level} ${c.race} ${c.class}` + (main.points ? `, ${main.name} (${spec})` : "")),
+      test && el("p", { className: "sub" }, "In a test: ", el("a", { href: "#tests" }, test.test), `, led by ${test.leader}`)),
+    el("div", {}, counted.length > 0 && el("p", {}, `Average item level ${Math.round(counted.reduce((n, i) => n + i.level, 0) / counted.length)}`),
+      el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place].filter(Boolean).join(", ")),
+      el("p", { className: "sub" }, `${money(c.money)}, played ${played(c.played)}`))), plate(c));
+  if (c.online) sheet.append(el("p", { className: "sub", style: "margin-top:8px" }, "The server saves online characters now and then, so this can be some minutes old."));
+  const stats = el("div", { className: "columns" });
+  for (const k of c.stats) stats.append(el("div", {}, el("h3", {}, k.kind), table(k.stats.map(s => [el("td", {}, s.name),
+    el("td", { className: "num" }, s.gear > 0 && el("span", { className: "up" }, `+${s.gear} gear  `), s.value.toLocaleString("en"))]))));
+  sheet.append(stats, el("p", { className: "sub" }, "Attributes and armor are by level and gear, without talents and buffs."));
   for (const [title, items] of [["Bags", c.bags], ["Bank", c.bank]])
-    if (items.length) sheet.append(el("h3", {}, title), el("div", { className: "things" }, ...items.map(itemLink)));
+    if (items.length) sheet.append(el("h3", {}, title), el("div", { className: "pack" }, ...items.map(i => {
+      const a = tip(el("a", { href: "#items/" + i.id }, icon(i, "small")), i);
+      a.setAttribute("aria-label", i.name + (i.count > 1 ? ` × ${i.count}` : ""));
+      return a;
+    })));
   const columns = el("div", { className: "columns" });
   for (const k of c.skills) columns.append(el("div", {}, el("h3", {}, k.kind), table(k.skills.map(s => [el("td", {}, s.name), el("td", { className: "num" }, String(s.value))]))));
   if (c.reputation.length) columns.append(el("div", {}, el("h3", {}, "Reputation"), table(c.reputation.map(f => [el("td", {}, f.name), el("td", { className: "num" }, `${f.standing}${f.points ? " +" + f.points.toLocaleString("en") : ""}`)]))));
@@ -361,8 +470,8 @@ function characterSheet(c) {
 }
 
 function itemSheet(i) {
-  return el("div", { className: "sheet" }, el("h2", { className: i.quality }, i.name),
-    el("p", { className: "sub" }, `Item level ${i.level}, item ${i.id}`), ...i.lines.map(l => el("p", {}, l)),
+  return el("div", { className: "sheet" }, el("div", { className: "heading" }, icon(i), el("div", {}, el("h2", { className: i.quality }, i.name),
+    el("p", { className: "sub", style: "margin:0" }, `Item level ${i.level}, item ${i.id}`))), ...i.lines.map(l => el("p", {}, l)),
     ...i.effects.map(e => el("p", { className: "effect" }, e)), i.quote && el("p", { className: "dim" }, `“${i.quote}”`),
     el("p", { className: "sub" }, i.price ? "Sells for " + money(i.price) : "Can’t be sold to a vendor"));
 }
@@ -375,7 +484,7 @@ async function browse(kind) {
     if (mine !== turn[kind]) return;
     $(kind + "-found").textContent = !r.found ? k.none : r.found > r[kind].length ? `${r.found.toLocaleString("en")} found; the first ${r[kind].length} are shown.` : `${r.found} found`;
     $(kind + "-list").hidden = !r.found;
-    $(kind + "-list").replaceChildren(...r[kind].map(x => el("a", { className: "pick", href: `#${kind}/${x.id}` }, ...k.row(x))));
+    $(kind + "-list").replaceChildren(...r[kind].map(x => el("a", { className: "pick" + (kind === "items" ? " with-icon" : ""), href: `#${kind}/${x.id}` }, ...k.row(x))));
     mark();
   } catch (e) { $(kind + "-found").textContent = e.message; }
 }
@@ -385,6 +494,8 @@ function mark() {
 let looked = 0, current = "";  // current: the link to the opened character or item
 async function route() {
   const [page, id] = location.hash.slice(1).split("/"), kind = kinds[page] ? page : "tests", mine = ++looked;
+  hideTip();
+  leaveModel();
   for (const name of ["tests", "characters", "items"]) $("page-" + name).hidden = name !== kind;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + kind ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   if (kind === "tests") return;

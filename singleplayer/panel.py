@@ -6,22 +6,26 @@ Usage: singleplayer/panel.py [--port <n>] [--open]
   --open   open the page in the browser
 
 It only uses what the scripts use: server.sh, the remote console (ra.py), the list of tests that
-bottest.sh keeps, and the server's log; characters and items come from the databases (panel_data.py). Stopping the panel (Ctrl-C) leaves the server and its tests
-running. It answers this computer only, and refuses requests that other websites make through the browser.
+bottest.sh keeps, and the server's log; characters and items come from the databases (panel_data.py),
+their pictures and models from the game client (panel_art.py; WOW_DATA names its Data folder if it is not
+~/Games/wow-1.12.1/client/Data). Stopping the panel (Ctrl-C) leaves the server and its tests running. It answers this computer only, and refuses requests that other websites make through the browser.
 """
 import argparse
 import json
 import os
 import re
+import struct
 import subprocess
 import sys
 import threading
 import time
 import webbrowser
+import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 sys.dont_write_bytecode = True  # no __pycache__ in the repo
+from panel_art import ART  # noqa: E402
 from panel_data import Data  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -305,12 +309,12 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, *args):
         pass
 
-    def reply(self, code, body, kind="application/json"):
+    def reply(self, code, body, kind="application/json", keep="no-store"):
         data = body if isinstance(body, bytes) else json.dumps(body).encode()
         self.send_response(code)
         self.send_header("Content-Type", kind + "; charset=utf-8")
         self.send_header("Content-Length", str(len(data)))
-        self.send_header("Cache-Control", "no-store")
+        self.send_header("Cache-Control", keep)
         self.send_header("X-Frame-Options", "DENY")
         self.end_headers()
         self.wfile.write(data)
@@ -329,6 +333,11 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/":
             with open(os.path.join(HERE, "panel.html"), "rb") as f:
                 self.reply(200, f.read(), "text/html")
+        elif path == "/panel_model.js":
+            with open(os.path.join(HERE, "panel_model.js"), "rb") as f:
+                self.reply(200, f.read(), "text/javascript")
+        elif path == "/art":
+            self.art(parse_qs(query).get("file", [""])[0])
         elif path == "/api/state":
             self.reply(200, self.panel.state())
         elif path == "/api/tests":
@@ -337,6 +346,16 @@ class Handler(BaseHTTPRequestHandler):
             self.look_up(path.split("/")[2:], parse_qs(query))
         else:
             self.reply(404, {"error": "Not found."})
+
+    def art(self, name):
+        """A picture or model from the game client, as it is in its archives."""
+        try:
+            found = self.data.client.read(name) if ART.fullmatch(name) else None
+        except (OSError, struct.error, zlib.error) as e:
+            return self.reply(500, {"error": "Can't read the game client: %s" % e})
+        if found is None:
+            return self.reply(404, {"error": "The game client has no such file."})
+        self.reply(200, found, "application/octet-stream", "private, max-age=86400")
 
     def look_up(self, path, query):
         """/api/characters and /api/items search; with a number (or a character's name) after it, one of them."""

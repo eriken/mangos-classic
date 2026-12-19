@@ -70,6 +70,10 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   `configure.sh` writes `<root>/server/etc/*.conf` from the `.dist` files plus those overrides, and fails
   on a key the `.dist` file lacks, so an upstream rename can't drop a setting silently. Personal changes
   go in `<root>/server/etc/<name>.local.conf`, which wins and is not committed.
+- The panel's character page shows the character in 3D with its gear, like an armory. `panel_art.py` reads the
+  client's MPQ archives (`WOW_DATA`, else `~/Games/wow-1.12.1/client/Data`) and says which files make up a
+  character; `panel_model.js` decodes the BLP and M2 files and draws them with WebGL. The rules come from
+  benilla (`benilla-formats/src/characters`). Attributes are summed from level and gear, not asked of the server.
 - `panel.py` (with `panel.html` and `panel_data.py`, Python standard library only) is our local control page: start, stop and
   restart the server; search, queue and cancel bot tests; follow the attempts since the server started
   (party, deaths, revivals, boss kills, verdict). It reads the log and calls `server.sh`, `ra.py` and
