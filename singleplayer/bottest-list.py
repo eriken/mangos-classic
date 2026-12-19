@@ -17,15 +17,15 @@ from collections import defaultdict
 
 MAX_LINES = 100
 CATEGORIES = {
-    "dungeons": "dungeon and raid bosses: reach the boss, clear trash, kill the boss",
+    "dungeons": "dungeon and raid bosses: reach the boss, clear trash, kill the boss, full clears",
     "quests": "pick up, travel, do objectives and hand in, per quest",
     "movement": "travel between two places (walk, fly, ships and zeppelins)",
     "characters": "create a character of a level, class and race (Randomize_)",
     "other": "everything else (spawns, groups, labs, teleports, bank, ...)",
 }
 NOTE = {
-    "dungeons": "Each name runs at three party levels: as shown = the dungeon's lowest level + 10;\n"
-                "add _min for its lowest level, _max for 60. Parties get the best gear.",
+    "dungeons": "Parties are two levels above the boss (60 at most, and 60 for raids), in rare gear; raids get the\n"
+                "best gear of their tier. scenario_clear_ goes from the entrance through every boss in order.",
     "quests": "Kinds: pickup = accept from the giver; pickup_travel = travel there first;\n"
               "objN_tick = make progress on objective N; objN_clear = finish objective N;\n"
               "move_* = walk between giver, objectives and taker; handin = hand it in.\n"
@@ -109,9 +109,17 @@ def build(tests, dbc):
 
     tree = defaultdict(list)  # category -> [(path tuple, test name)]
     for name in tests:
-        if name.startswith("scenario_boss_") or name.startswith("scenario_reach_") or name.startswith("scenario_trash_"):
-            if name.endswith("_min") or name.endswith("_max"):
-                continue  # shown once, with the note on _min and _max
+        if name.startswith("scenario_clear_"):
+            rest = name.split("_", 2)[2]
+            for s, m in instances:
+                if rest == s:
+                    lo, hi = levels.get(m, (0, 0))
+                    tree["dungeons"].append((("Raids" if map_type[m] == 2 else "Dungeons",
+                                              "%s (levels %d-%d)" % (map_name[m], lo, hi), "All bosses"), name))
+                    break
+            else:
+                tree["other"].append((("scenario",), name))
+        elif name.startswith("scenario_boss_") or name.startswith("scenario_reach_") or name.startswith("scenario_trash_"):
             rest = name.split("_", 2)[2]
             for s, m in instances:
                 if rest.startswith(s + "_"):

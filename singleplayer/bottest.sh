@@ -14,8 +14,9 @@
 #                tests.txt, which is remade when the server is rebuilt; --refresh remakes it (after
 #                singleplayer/db.sh update, say).
 #   <test>       a test name, or a name prefix that runs every match; "<prefix> <n>" runs n random
-#                matches (quote it). Dungeon tests run at the dungeon's lowest level + 10; add _min for
-#                its lowest level, _max for 60. Test parties get gear=best: an optimistic ceiling.
+#                matches (quote it). Dungeon test parties are two levels above the boss
+#                (60 at most, and 60 for raids), in rare gear; raids get the best of their tier.
+#                scenario_clear_<dungeon> goes from the entrance through every boss.
 #   --timeout    stop waiting after this many seconds (default 7200); unfinished tests are reported
 #   --every      seconds between status reports while tests run (default 30)
 #
@@ -148,9 +149,10 @@ say "Queued $expected test(s); status every $EVERY s."
 #   [TestParty] <test> | <leader> | <count> bot(s): ...
 #   [TestDeath] <test> | <leader> | <bot> (<class>) died, last seen with ..., attacked by ...
 #   [TestRevive] <test> | <leader> | <bot> (<class>) revived after <n>s dead, ...
+#   [TestBoss] <test> | <leader> | <boss> killed (<n> of <count>) <n>s into the test; ...
 #   [TestAction] Bot <bot> observing test <test>, elapsed <n>s, ..., combat: <yes|no>, target: <...>
 #   [TestAction] Bot <bot> test <VERDICT>: <message>
-# mode=events prints one line per start, party, death, revival and verdict; mode=status one line per
+# mode=events prints one line per start, party, death, revival, boss kill and verdict; mode=status one line per
 # running attempt; mode=summary one line per attempt, with its party, deaths and revivals.
 scan() {
   tail -c +"$(( offset + 1 ))" "$LOG" | awk -v mode="$1" -v hosts="$HOSTS" '
@@ -182,6 +184,14 @@ scan() {
       if (died) deaths[j]++; else revivals[j]++
       life[j] = life[j] "         " (died ? "death: " : "revival: ") f[3] "\n"
       if (mode == "events") printf "%-8s %s (leader %s): %s\n", (died ? "death" : "revival"), test[j], lead[j], f[3]
+      next
+    }
+    /^\[TestBoss\] / {
+      split($0, f, / \| /)
+      if (!(f[2] in att)) next
+      j = att[f[2]]
+      life[j] = life[j] "         boss: " f[3] "\n"
+      if (mode == "events") printf "%-8s %s (leader %s): %s\n", "boss", test[j], lead[j], f[3]
       next
     }
     /^\[TestAction\] Bot [^ ]+ observing test / {

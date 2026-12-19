@@ -105,9 +105,24 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   meanwhile, even of the same name, stay out. The summary (test and attempt counts, then one line per
   attempt) also goes to `<root>/server/logs/bottest/<time>.txt`. No backup or cleanup: the framework
   deletes its temporary bots (made on the random-bot accounts) itself.
-- About 14,400 tests: 8,100 quest, 2,400 character-creation, 1,050 movement, 930 dungeon and raid
-  boss scenarios (`scenario_boss_`, `scenario_reach_`, `scenario_trash_` + `<map>_<boss>`, each also
-  with `_min` for the dungeon's lowest level and `_max` for 60; plain is lowest + 10) and about 100 others.
+- About 12,600 tests: 8,100 quest, 2,400 character-creation, 1,050 movement, 930 dungeon and raid
+  boss scenarios (`scenario_boss_`, `scenario_reach_`, `scenario_trash_` + `<map>_<boss>`) and about 100
+  others. Since 2026-12-19 each dungeon test runs at one suitable level instead of three (`_min`, plain
+  = lowest + 10, `_max`): two above the boss, 60 at most and for raids, in rare gear. Raids get the best up to
+  their own tier (`gear=best:<item level>`, `RaidTierItemLevel` in RegisterInstance.cpp: 72 for Molten
+  Core, Onyxia, Zul'Gurub and Ruins of Ahn'Qiraj, 77 Blackwing Lair, 83 Temple of Ahn'Qiraj, no limit
+  for Naxxramas). It goes by item level, so low items of a later raid can slip in.
+- Gear comes from `ai_playerbot_equip_cache` (characters database), built on the first start (50 s).
+  Until 2026-12-19 ours was cut off after warriors, paladins and 3 hunter levels, so every other class
+  ran nearly naked: earlier survival results are too pessimistic. It now rebuilds itself if incomplete.
+- The test queue runs at most 50 bots at once, so a 40-player raid waits until dungeon tests finish.
+  `singleplayer/ra.py "rndbot runtest cancel <name prefix>"` (or `*`) drops waiting tests, not running ones.
+- `scenario_clear_<dungeon>` (2026-12-19, so far only `ragefire_chasm`) is a full clear: from the entrance
+  through every boss in order. The `bosses cleared` monitor only sends the leader to the next living
+  boss and logs each kill (`[TestBoss]`). It fails when nobody is alive inside, or after an hour. Add a
+  dungeon to the table in `GenerateDungeonClearTest` (RegisterInstance.cpp) with its bosses in order.
+- A stuck bot explains itself: `singleplayer/ra.py "rndbot debug <bot> stuck"` (also `why`, `engine`,
+  `position path`, `values <name>`).
 - `bottest.sh list` shows them as a tree (dungeons by dungeon and boss, quests by continent, zone and
   quest) that folds into counts until it fits in 100 lines; words narrow it (`list quests elwynn`).
   `singleplayer/bottest-list.py` does the grouping, from the client's Map, AreaTable and QuestSort dbc
@@ -179,9 +194,11 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   2026-12-18, which was never traced itself. (2) `StopBeforeLava` in `MoveSplineInit.cpp` cuts every
   walked bot path about two yards before lava (not slime, falls, transports or real players; a bot
   already in lava can walk out); without it, bots backing off or chasing at an edge went in. A bot on a
-  spot with lava all round would now stand still. Tests: `movement_leaves_lava_ledge`,
+  spot with lava all round would now stand still. At first it also stopped at narrow cracks over deep
+  lava, and a party stood at one in Ragefire for good (`movement_ragefire_stuck_spot`); cracks up to 5
+  yards wide and at least 3 above the lava no longer count. Tests: `movement_leaves_lava_ledge`,
   `movement_stops_before_lava`.
-- Test parties get `gear=best`, so results are an optimistic ceiling. An ABORT (for example a
+- Results from before 2026-12-19 used `gear=best`, an optimistic ceiling. An ABORT (for example a
   leader that left the dungeon) is retried, up to three attempts. Results vary between runs: repeat a test
   before drawing a conclusion.
 - First run (2026-12-18), Ragefire Chasm, Taragaman: `_max` PASS in 82 s; `_min` PASS on the second
