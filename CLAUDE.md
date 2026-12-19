@@ -157,6 +157,15 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   A healer that followed its dead leader used to fail every cast because it counted as moving
   (`ResurrectPartyMemberAction::Execute`). Reach tests therefore no longer ABORT when the leader dies;
   they FAIL on a wipe. With deaths forced, most were revived within 10-25 s.
+  On 2026-12-19 three delays went: the resurrector looked only within sight distance (60 yards) while
+  everyone waited for it, sat down to drink between failed casts, and went back to following its leader
+  between checks. Any living priest, paladin or shaman resurrects, whatever its role, out of combat
+  only. `party_resurrect_by_<role>_<class>_<near|far>` covers this with the healer dead: 9-34 s in 9 of
+  10, 84 s for a priest that had to fight and drink on the way. With only a druid left the dead member
+  releases and runs back (about 2-3 minutes), and the leader waits: upstream's `GroupReadyValue`.
+- Dungeon test parties always have a priest, paladin or shaman (`mgroup ... resurrector=1`).
+- With nobody online, playerbots throttles bots, and until 2026-12-19 only a test's host was exempt: the
+  rest of its party slept up to a minute at a time. Results and times from before that are pessimistic.
 - Lava, two changes (2026-12-19). (1) Bots do not path over steep ground (50-60 degrees), so on a ledge
   with no other way off they found no path, and the pathfinder fell back to a straight line to the goal,
   140 yards across Ragefire's lava in one case. `PathFinder::calculate` now searches again with steep
