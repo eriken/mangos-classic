@@ -1,11 +1,14 @@
 #!/usr/bin/env bash
 # Start, stop and check the login server (realmd) and game server (mangosd) in the background.
 #
-# Usage: singleplayer/server.sh start|stop|restart|status
+# Usage: singleplayer/server.sh start|stop|restart|status|panel
 #   start    regenerate the config (configure.sh), start realmd, then mangosd, and wait until
-#            mangosd has loaded the world (its "SERVER STARTUP TIME" line: about a minute)
-#   stop     stop mangosd (it saves every player and bot first), then realmd
+#            mangosd has loaded the world (its "SERVER STARTUP TIME" line: about a minute);
+#            also starts the web panel (panel.py) if it isn't running
+#   stop     stop mangosd (it saves every player and bot first), then realmd; the panel stays up,
+#            because its Start button is there
 #   status   what runs, and how many characters are online
+#   panel    start the web panel, or restart it (after a change to its Python files)
 # Output goes to <root>/server/logs; process ids to <root>/server/run.
 set -euo pipefail
 
@@ -16,6 +19,7 @@ RUN="$SERVER/run"
 LOGS="$SERVER/logs"
 GAME_PORT=8085
 LOGIN_PORT=3724
+PANEL_PORT=8090
 
 die() { echo "server.sh: $*" >&2; exit 1; }
 
@@ -75,6 +79,24 @@ stop_one() {  # stop_one <name> <seconds>
   echo "$name: stopped after ${waited} s"
 }
 
+start_panel() {  # never fails the caller: the server is fine without its web page
+  if listening "$PANEL_PORT"; then
+    [[ -n "$(pid_of panel)" ]] && echo "panel: already running, http://localhost:$PANEL_PORT" \
+      || echo "panel: not started, port $PANEL_PORT is in use"
+    return 0
+  fi
+  nohup python3 "$REPO/singleplayer/panel.py" --port "$PANEL_PORT" < /dev/null > "$LOGS/panel-stdout.log" 2>&1 &
+  echo $! > "$RUN/panel.pid"
+  local waited=0
+  until listening "$PANEL_PORT"; do
+    if [[ -z "$(pid_of panel)" ]] || (( waited >= 10 )); then
+      echo "panel: did not start (log: $LOGS/panel-stdout.log)"; return 0
+    fi
+    sleep 1; waited=$(( waited + 1 ))
+  done
+  echo "panel: http://localhost:$PANEL_PORT"
+}
+
 start() {
   [[ -x "$SERVER/bin/mangosd" ]] || die "no server in $SERVER/bin; run singleplayer/build.sh"
   [[ -f "$SERVER/data/.done-mmaps" ]] || die "no extracted data in $SERVER/data; run singleplayer/extract.sh"
@@ -86,6 +108,7 @@ start() {
     listening "$port" && die "port $port is in use by another program: $(lsof -nP -iTCP:"$port" -sTCP:LISTEN | awk 'NR==2 {print $1 " pid " $2}')"
   done
   "$REPO/singleplayer/configure.sh" >/dev/null
+  start_panel
   start_one realmd -c ../etc/realmd.conf
   wait_port realmd $LOGIN_PORT 30
   start_one mangosd -c ../etc/mangosd.conf -p ../etc/aiplayerbot.conf
@@ -99,7 +122,7 @@ stop() {
 
 status() {
   local name pid
-  for name in realmd mangosd; do
+  for name in realmd mangosd panel; do
     pid="$(pid_of "$name")"
     if [[ -n "$pid" ]]; then echo "$name: running, pid $pid"; else echo "$name: stopped"; fi
   done
@@ -116,5 +139,6 @@ case "${1:-}" in
   stop) stop ;;
   restart) stop; start ;;
   status) status ;;
-  *) die "usage: singleplayer/server.sh start|stop|restart|status" ;;
+  panel) mkdir -p "$RUN" "$LOGS"; stop_one panel 10; start_panel ;;
+  *) die "usage: singleplayer/server.sh start|stop|restart|status|panel" ;;
 esac

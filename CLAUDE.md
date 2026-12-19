@@ -41,7 +41,8 @@ singleplayer/build.sh [--clean]                   # build and install into <root
 singleplayer/db.sh install [--force]              # databases from <root>/classic-db (3.5 min)
 singleplayer/db.sh update                         # after upstream SQL changes; keeps characters (1 min)
 WOW_DATA=/path/to/WoW/Data singleplayer/extract.sh [--force]   # dbc, maps, vmaps, mmaps (6 min)
-singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the background
+singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the background, and the panel
+singleplayer/server.sh panel                      # start or restart only the panel
 singleplayer/panel.py [--port <n>] [--open]       # web page: server, bot tests, characters, items (port 8090)
 ```
 
@@ -79,7 +80,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   (party, deaths, revivals, boss kills, verdict). It reads the log and calls `server.sh`, `ra.py` and
   `bottest.sh list --refresh`, so it needs changing when the `[Test...]` log lines or the `pending` format do. It
   listens on 127.0.0.1, checks the Host header and wants an `X-Panel` header on every action, so other
-  websites can't use it. Stopping it leaves the server running.
+  websites can't use it. `server.sh start` starts it, `server.sh stop` leaves it running for its Start
+  button, and stopping it leaves the server running. After changing its Python files: `server.sh panel`.
   Its Characters and Items pages only read: gear, bags, talents, skills and reputation from the databases
   (an online character as last saved), names and spell texts from the dbc files. The core does not store
   character stats (`character_stats` is empty), so they are not shown. A running test's party links to
