@@ -163,6 +163,12 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   only. `party_resurrect_by_<role>_<class>_<near|far>` covers this with the healer dead: 9-34 s in 9 of
   10, 84 s for a priest that had to fight and drink on the way. With only a druid left the dead member
   releases and runs back (about 2-3 minutes), and the leader waits: upstream's `GroupReadyValue`.
+- Parties rest for mana (2026-12-19, `PartyRecoveringManaValue` in playerbots). Out of combat a bot
+  leader waits, and everybody short of mana drinks until full, when a healer is below 85%, the other mana
+  users together are below 75%, or one of them is below 40%. A fight by anybody within 60 yards ends it and
+  wakes the drinkers, and so do two minutes (then no new wait for two minutes). Not in battlegrounds.
+  Before, the leader waited only until 40%, and bots started drinking only below 65%. With a real player
+  leading nobody is held back, but the bots do drink. Tests: `party_mana_*`, script command `party mana`.
 - Dungeon test parties always have a priest, paladin or shaman (`mgroup ... resurrector=1`).
 - With nobody online, playerbots throttles bots, and until 2026-12-19 only a test's host was exempt: the
   rest of its party slept up to a minute at a time. Results and times from before that are pessimistic.
