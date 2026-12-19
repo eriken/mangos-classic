@@ -5,8 +5,8 @@
 #   1. the .dist file,
 #   2. singleplayer/config/<name>.conf    our defaults, committed,
 #   3. <root>/server/etc/<name>.local.conf your own changes, optional, never committed.
-# A later layer wins. An override key that the .dist file does not have is an error, so an
-# upstream rename cannot silently drop a setting.
+# A later layer wins. A key that the .dist file only has commented out ("# Key = default") is added at
+# the end. A key it does not have at all is an error, so an upstream rename cannot silently drop a setting.
 #
 # Usage: singleplayer/configure.sh
 # The generated .conf files are overwritten every run: change settings in a .local.conf.
@@ -41,9 +41,13 @@ apply() {
         key = substr($0, 1, eq - 1); gsub(/[[:space:]]/, "", key)
         if (key in over) { print key " = " over[key]; used[key] = 1; next }
       }
+      if (match($0, /^[[:space:]]*#[[:space:]]*[A-Za-z0-9_.]+[[:space:]]*=/)) {  # "# Key = default"
+        key = substr($0, 1, eq - 1); gsub(/[#[:space:]]/, "", key); optional[key] = 1
+      }
       print
     }
     END {
+      for (k in over) if (!(k in used) && k in optional) { print k " = " over[k]; used[k] = 1 }
       for (k in over) if (!(k in used)) {
         printf "configure.sh: %s sets %s, which %s does not have\n", from[k], k, ARGV[ARGC - 1] > "/dev/stderr"; bad = 1
       }
