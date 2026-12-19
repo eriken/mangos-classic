@@ -67,6 +67,7 @@ details > summary:hover .name { color: var(--accent); }
 .more { padding: 0 14px 14px; font-size: 14px; }
 .more table { border-collapse: collapse; margin-bottom: 12px; }
 .more td { padding: 2px 18px 2px 0; vertical-align: top; }
+.more a, .sheet .sub a { color: var(--accent); }
 .more .time { font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
 .search { display: flex; gap: 8px; margin-bottom: 8px; }
 .search input[type=search] { flex: 1; min-width: 0; }
@@ -205,7 +206,8 @@ function attempt(a) {
   }
   const more = el("div", { className: "more" });
   if (a.party.length) more.append(el("table", {}, ...a.party.map(p => el("tr", {},
-    el("td", {}, p.name + (p.name === a.leader ? " (leader)" : "")),
+    // A test's bots are deleted when it ends, so only those of a running one can be looked at.
+    el("td", {}, running ? el("a", { href: "#characters/" + p.name }, p.name) : p.name, p.name === a.leader && " (leader)"),
     el("td", { className: "dim" }, `${p.level} ${p.race} ${p.class}`), el("td", { className: "dim" }, p.role)))));
   if (a.events.length) more.append(el("table", {}, ...a.events.map(e => el("tr", {},
     el("td", { className: "time" }, clock(e.at)), el("td", { className: e.kind === "death" ? "bad" : e.kind === "boss" ? "PASS" : "" }, e.text)))));
@@ -339,7 +341,9 @@ const kinds = {
 
 function characterSheet(c) {
   const spec = c.talents.map(t => t.points).join("/"), main = c.talents.reduce((a, b) => b.points > a.points ? b : a, { points: 0 });
+  const test = state?.attempts.find(a => a.state === "running" && a.party.some(p => p.name === c.name));
   const sheet = el("div", { className: "sheet" }, el("h2", {}, c.name),
+    test && el("p", { className: "sub" }, "In a test: ", el("a", { href: "#tests" }, test.test), `, led by ${test.leader}`),
     el("p", {}, `Level ${c.level} ${c.race} ${c.class}` + (main.points ? `, ${main.name} (${spec})` : "")),
     el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place, c.guild && `<${c.guild}>`].filter(Boolean).join(", ")),
     el("p", { className: "sub" }, `${money(c.money)}, played ${played(c.played)}`),
@@ -376,21 +380,24 @@ async function browse(kind) {
   } catch (e) { $(kind + "-found").textContent = e.message; }
 }
 function mark() {
-  for (const a of document.querySelectorAll("a.pick")) a.toggleAttribute("aria-current", a.getAttribute("href") === location.hash);
+  for (const a of document.querySelectorAll("a.pick")) a.toggleAttribute("aria-current", a.hash === current);
 }
-let looked = 0;
+let looked = 0, current = "";  // current: the link to the opened character or item
 async function route() {
   const [page, id] = location.hash.slice(1).split("/"), kind = kinds[page] ? page : "tests", mine = ++looked;
   for (const name of ["tests", "characters", "items"]) $("page-" + name).hidden = name !== kind;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + kind ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   if (kind === "tests") return;
   if (!turn[kind]) browse(kind);
+  current = location.hash;
   mark();
   const sheet = $(kind + "-sheet");
-  if (!/^\d+$/.test(id || "")) return sheet.replaceChildren(el("p", { className: "dim" }, kinds[kind].hint));
+  if (!/^\w+$/.test(id || "")) return sheet.replaceChildren(el("p", { className: "dim" }, kinds[kind].hint));
   try {
     const data = await api(`/api/${kind}/${id}`);
     if (mine !== looked) return;
+    current = `#${kind}/${data.id}`;  // the link may have had a name
+    mark();
     sheet.replaceChildren(kinds[kind].sheet(data));
   } catch (e) { if (mine === looked) sheet.replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); }
   if (sheet.getBoundingClientRect().top > innerHeight * .7 || sheet.getBoundingClientRect().top < 0) sheet.scrollIntoView();
@@ -404,7 +411,10 @@ route();
 let typing;
 $("query").oninput = () => { clearTimeout(typing); typing = setTimeout(search, 200); };
 $("query").value = localStorage.getItem("query") ?? "ragefire";
-refresh().then(search);
+refresh().then(() => {
+  search();
+  if (location.hash.startsWith("#characters/")) route();  // again, now that it is known who is in a test
+});
 </script>
 </body>
 </html>

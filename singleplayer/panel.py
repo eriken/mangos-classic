@@ -333,17 +333,17 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.panel.state())
         elif path == "/api/tests":
             self.reply(200, self.panel.search(parse_qs(query).get("q", [""])[0]))
-        elif re.fullmatch(r"/api/(characters|items)(/\d{1,9})?", path):
+        elif re.fullmatch(r"/api/(characters(/(\d{1,9}|[A-Za-z]{2,12}))?|items(/\d{1,9})?)", path):
             self.look_up(path.split("/")[2:], parse_qs(query))
         else:
             self.reply(404, {"error": "Not found."})
 
     def look_up(self, path, query):
-        """/api/characters and /api/items search; with a number after it, one of them."""
+        """/api/characters and /api/items search; with a number (or a character's name) after it, one of them."""
         words, who = (query.get(key, [""])[0][:100] for key in ("q", "who"))
         try:
             if len(path) == 2:
-                found = (self.data.character if path[0] == "characters" else self.data.item)(int(path[1]))
+                found = (self.data.character if path[0] == "characters" else self.data.item)(path[1])
             else:
                 found = self.data.characters(words, who) if path[0] == "characters" else self.data.items(words)
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:

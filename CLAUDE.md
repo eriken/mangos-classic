@@ -78,7 +78,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   websites can't use it. Stopping it leaves the server running.
   Its Characters and Items pages only read: gear, bags, talents, skills and reputation from the databases
   (an online character as last saved), names and spell texts from the dbc files. The core does not store
-  character stats (`character_stats` is empty), so they are not shown.
+  character stats (`character_stats` is empty), so they are not shown. A running test's party links to
+  its bots' sheets; the framework deletes them when the test ends.
 - Accounts: upstream's seeded local test accounts, password equal to the name: `ADMINISTRATOR` (GM
   level 3), `GAMEMASTER`, `MODERATOR`, `PLAYER`.
 - Play: `cd <root>/benilla && WOW_DATA=/path/to/WoW/Data cargo run --release -p benilla`.

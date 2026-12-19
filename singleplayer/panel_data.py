@@ -102,15 +102,18 @@ class Data:
                 "race": self.name("ChrRaces", int(r["race"]), 17), "class": self.name("ChrClasses", int(r["class"]), 5),
                 "bot": r["bot"] == "1", "place": ", ".join(dict.fromkeys(p for p in place if p))}
 
-    def character(self, guid):
+    def character(self, key):
+        """One character, by its number or its exact name."""
         rows = self.query(
             "SELECT c.*, a.username LIKE 'RNDBOT%%' AS bot, g.name AS guild FROM classiccharacters.characters c"
             " LEFT JOIN classicrealmd.account a ON a.id = c.account"
             " LEFT JOIN classiccharacters.guild_member m ON m.guid = c.guid"
-            " LEFT JOIN classiccharacters.guild g ON g.guildid = m.guildid WHERE c.guid = %d" % guid)
+            " LEFT JOIN classiccharacters.guild g ON g.guildid = m.guildid WHERE c.deleteDate IS NULL AND %s"
+            % ("c.guid = " + key if key.isdigit() else "c.name = " + text(key)))
         if not rows:
             return None
         r = rows[0]
+        guid = int(r["guid"])
         out = self.person(r)
         out.update(money=int(r["money"]), played=int(r["totaltime"]), guild="" if r["guild"] == "NULL" else r["guild"],
                    talents=self.talents(guid, int(r["class"])), skills=self.skills(guid),
@@ -199,6 +202,7 @@ class Data:
              "required": int(r["RequiredLevel"]), "slot": WORN_AS.get(int(r["InventoryType"]), "")} for r in rows]}
 
     def item(self, entry):
+        entry = int(entry)
         rows = self.query("SELECT * FROM classicmangos.item_template WHERE entry = %d" % entry)
         if not rows:
             return None
