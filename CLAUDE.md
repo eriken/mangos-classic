@@ -158,8 +158,7 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 - The test queue runs at most 50 bots at once, so a 40-player raid waits until dungeon tests finish.
   `singleplayer/ra.py "rndbot runtest cancel <name prefix>"` (or `*`) drops waiting tests;
   `"rndbot runtest stop <leader>"` (or `*`) ends running ones, which get the result CANCELLED and are not repeated.
-- `scenario_clear_<dungeon>` (2026-12-19, so far `ragefire_chasm` and `deadmines`; `_with_warlock` and
-  `_without_warlock` compare parties led by a warrior) is a full clear: from the entrance
+- `scenario_clear_<dungeon>` (2026-12-19, so far `ragefire_chasm` and `deadmines`) is a full clear: from the entrance
   through every boss in order. The `bosses cleared` monitor only sends the leader to the next living
   boss and logs each kill (`[TestBoss]`). It fails when nobody is alive inside, or after an hour. Add a
   dungeon to the table in `GenerateDungeonClearTest` (RegisterInstance.cpp) with its bosses in order.
