@@ -108,22 +108,26 @@ a.pick b { font-weight: 600; }
 .who h2 { font-size: 24px; line-height: 1.2; }
 .who > :last-child { text-align: right; }
 .plate { color-scheme: dark; color: var(--text); background: #12110f; border-radius: 8px; position: relative; overflow: hidden; container-type: inline-size; }
-.plate .scene { position: absolute; inset: 0; background: center top / auto 100% no-repeat; -webkit-mask: linear-gradient(90deg, transparent 18%, #000 38%, #000 62%, transparent 82%);
+.plate .scene { position: absolute; inset: 0; display: flex; justify-content: center; -webkit-mask: linear-gradient(90deg, transparent 18%, #000 38%, #000 62%, transparent 82%);
   mask: linear-gradient(90deg, transparent 18%, #000 38%, #000 62%, transparent 82%); opacity: .75; }
+.scene canvas { height: 100%; }
 .dolls { position: relative; display: grid; grid-template: "left stage right" 1fr "hands hands hands" auto / minmax(0, 1fr) minmax(0, 1.25fr) minmax(0, 1fr); gap: 0 4px; padding: 16px; }
 .slots { display: flex; flex-direction: column; gap: 8px; }
 .slots.right { grid-area: right; } .slots.left { grid-area: left; }
 .slots.hands { grid-area: hands; flex-direction: row; justify-content: center; margin-top: 12px; }
-.stage { grid-area: stage; width: 100%; height: 100%; min-height: 420px; cursor: grab; touch-action: pan-y; display: block; border-radius: 6px; }
-.stage:active { cursor: grabbing; }
-.no-model { grid-area: stage; align-self: center; text-align: center; font-size: 14px; padding: 12px; }
+.stage { grid-area: stage; min-height: 420px; position: relative; }
+/* Out of the layout: the canvas takes the size of its box, so it must not be able to stretch that box. */
+.stage canvas { position: absolute; inset: 0; width: 100%; height: 100%; cursor: grab; touch-action: pan-y; border-radius: 6px; }
+.stage canvas:active { cursor: grabbing; }
+.no-model { position: absolute; inset: 0; margin: 0; display: grid; place-content: center; text-align: center; font-size: 14px; padding: 12px; }
 .slot { display: flex; gap: 9px; align-items: center; min-width: 0; height: 46px; text-decoration: none; text-shadow: 0 1px 3px #000, 0 0 6px #000; }
 .slots.right .slot { flex-direction: row-reverse; text-align: right; }
 .slot .label { min-width: 0; font-size: 13px; line-height: 1.25; }
 .slot .label b { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .slot .label small { font-size: 12px; color: var(--dim); }
 .slot:hover b { text-decoration: underline; }
-.icon { flex: none; width: 46px; height: 46px; border: 2px solid currentColor; border-radius: 6px; background: #1c1a17 center / 112% no-repeat; position: relative; display: block; }
+.icon { flex: none; width: 46px; height: 46px; border: 2px solid currentColor; border-radius: 6px; background: #1c1a17; position: relative; display: block; overflow: hidden; }
+.icon canvas { position: absolute; inset: -6%; width: 112%; height: 112%; }
 .icon.empty { border-color: #3c3831; padding: 0; opacity: .7; }
 .icon.small { width: 38px; height: 38px; }
 .icon .n { position: absolute; right: 2px; bottom: 0; color: #fff; font: 600 12px/1.2 system-ui, sans-serif; text-shadow: 0 0 2px #000, 0 0 2px #000, 0 1px 2px #000; }
@@ -380,7 +384,7 @@ const kinds = {
 // The client's pictures and the 3D character; without the game client the page goes on without them.
 const art = import("/panel_model.js");
 function picture(node, name) {
-  art.then(a => a.pictureUrl(name)).then(url => url && (node.style.backgroundImage = `url("${url}")`));
+  art.then(a => a.pictureOf(name)).then(c => c && node.prepend(c));
   return node;
 }
 const icon = (i, size = "") => picture(el("span", { className: `icon ${size} ${i.quality}` }, i.count > 1 && el("span", { className: "n" }, String(i.count))), `Interface\\Icons\\${i.icon || "INV_Misc_QuestionMark"}.blp`);
@@ -420,7 +424,7 @@ function leaveModel() { modelTurn++; stopModel?.(); stopModel = null; }
 
 function plate(c) {
   const dolls = el("div", { className: "dolls" }), scene = el("div", { className: "scene" });
-  const canvas = el("canvas", { className: "stage", tabIndex: 0 });
+  const canvas = el("canvas", { tabIndex: 0 });
   canvas.setAttribute("role", "img");
   canvas.setAttribute("aria-label", `${c.name} in 3D. Drag or use the arrow keys to turn.`);
   for (const [side, slots] of Object.entries(SIDES)) dolls.append(el("div", { className: "slots " + side }, ...slots.map(([place, empty]) => {
@@ -429,11 +433,11 @@ function plate(c) {
     return tip(el("a", { className: "slot", href: "#items/" + i.id }, icon(i), el("span", { className: "label" }, el("b", { className: i.quality }, i.name),
       el("small", {}, [i.slot, i.level].join(" ")))), i);
   })));
-  dolls.append(canvas);
+  dolls.append(el("div", { className: "stage" }, canvas));
   leaveModel();
   const mine = modelTurn;
   art.then(async a => {
-    if (c.look.background) a.backdropUrl(c.look.background).then(url => scene.style.backgroundImage = `url("${url}")`, () => {});
+    if (c.look.background) a.backdropOf(c.look.background).then(b => scene.append(b), () => {});
     const stop = await a.show(canvas, c.look);
     if (mine === modelTurn) stopModel = stop; else stop();
   }).catch(e => { console.error(e); canvas.replaceWith(el("p", { className: "no-model dim" }, "The 3D character can’t be shown. It needs the game client’s files; see the top of singleplayer/panel.py.")); });

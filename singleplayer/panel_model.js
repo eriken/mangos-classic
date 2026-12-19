@@ -59,36 +59,45 @@ function pixels(buffer) {
   return out;
 }
 const picture = async name => pixels(await file(name));
-function canvasOf(width, height, draw) {
+
+// Nothing is ever read back from a canvas (toDataURL, getImageData): Firefox answers that with made-up
+// stripes when it protects against fingerprinting. Pictures are put together as plain pixels instead.
+
+/** Copies b onto a at x, y, at most w by h of it, as far as it is opaque. */
+function lay(a, b, x, y, w = b.width, h = b.height) {
+  w = Math.min(w, b.width, a.width - x); h = Math.min(h, b.height, a.height - y);
+  for (let row = 0; row < h; row++) for (let col = 0; col < w; col++) {
+    const from = (row * b.width + col) * 4, to = ((y + row) * a.width + x + col) * 4, part = b.data[from + 3] / 255;
+    if (!part) continue;
+    for (let i = 0; i < 3; i++) a.data[to + i] = b.data[from + i] * part + a.data[to + i] * (1 - part);
+    a.data[to + 3] = 255 * (part + a.data[to + 3] / 255 * (1 - part));
+  }
+  return a;
+}
+function canvasOf(p) {
   const c = document.createElement("canvas");
-  c.width = width; c.height = height;
-  draw(c.getContext("2d"));
+  c.width = p.width; c.height = p.height;
+  c.getContext("2d").putImageData(p, 0, 0);
   return c;
 }
-const drawn = async name => { const p = await picture(name); return canvasOf(p.width, p.height, g => g.putImageData(p, 0, 0)); };
-
-const urls = new Map();
-/** A picture of the client as an address for <img>; null if there is none. */
-export function pictureUrl(name) {
-  if (!urls.has(name)) urls.set(name, drawn(name).then(c => c.toDataURL(), () => null));
-  return urls.get(name);
+const pictures = new Map();
+/** A picture of the client as a new canvas; null if there is none. */
+export async function pictureOf(name) {
+  if (!pictures.has(name)) pictures.set(name, picture(name).catch(() => null));
+  const p = await pictures.get(name);
+  return p && canvasOf(p);
 }
 /** The race's backdrop of the client's dressing room, put together from its four pieces. */
-export async function backdropUrl(name) {
-  const part = await Promise.all([1, 2, 3, 4].map(i => drawn(`${name}${i}.blp`)));
-  const width = 318, height = 383, at = [[0, 0], [256, 0], [0, 256], [256, 256]];
-  return canvasOf(width, height, g => part.forEach((p, i) => g.drawImage(p, ...at[i]))).toDataURL();
+export async function backdropOf(name) {
+  const parts = await Promise.all([1, 2, 3, 4].map(i => picture(`${name}${i}.blp`))), whole = new ImageData(318, 383);
+  [[0, 0], [256, 0], [0, 256], [256, 256]].forEach(([x, y], i) => lay(whole, parts[i], x, y));
+  return canvasOf(whole);
 }
 /** The body's skin with the face, hair, underwear and clothes painted on it. */
 async function painted(base, layers) {
-  const [skin, ...over] = await Promise.all([drawn(base), ...layers.map(l => drawn(l.file).catch(() => null))]);
-  const g = skin.getContext("2d");
-  over.forEach((c, i) => {
-    if (!c) return;
-    const [x, y, w, h] = layers[i].at, ww = Math.min(w, c.width), hh = Math.min(h, c.height);
-    g.drawImage(c, 0, 0, ww, hh, x, y, ww, hh);
-  });
-  return g.getImageData(0, 0, skin.width, skin.height);
+  const [skin, ...over] = await Promise.all([picture(base), ...layers.map(l => picture(l.file).catch(() => null))]);
+  over.forEach((p, i) => p && lay(skin, p, ...layers[i].at));
+  return skin;
 }
 
 // ---- models ----
