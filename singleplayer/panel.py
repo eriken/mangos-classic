@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import re
+import signal
 import struct
 import subprocess
 import sys
@@ -25,7 +26,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 sys.dont_write_bytecode = True  # no __pycache__ in the repo
-from panel_art import ART  # noqa: E402
+from panel_art import ART, FOLDER  # noqa: E402
 from panel_data import Data  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -33,6 +34,8 @@ ROOT = os.environ.get("WOW_CLASSIC_ROOT") or os.path.dirname(os.path.dirname(HER
 SERVER = os.path.join(ROOT, "server")
 LOG = os.path.join(SERVER, "logs", "mangosd-stdout.log")
 CATALOG = os.path.join(SERVER, "logs", "bottest", "tests.txt")
+BENILLA = os.path.join(ROOT, "benilla", "target", "release", "benilla")
+WATCHER = "Watcher"  # the game master character that watches tests
 MAX_MATCHES = 200
 MAX_TIMES = 20
 MAX_EVENTS = 200  # kept per attempt
@@ -181,6 +184,8 @@ class Panel:
         self.cached = None
         self.cached_at = 0
         self.catalog_lock = threading.Lock()
+        self.watch_lock = threading.Lock()
+        self.watching = None  # the benilla we started to watch a test
 
     @staticmethod
     def pid_of(name):
@@ -298,6 +303,45 @@ class Panel:
             self.forget()
         return ok and reply.startswith("Cancelled"), reply
 
+    def watch(self, leader):
+        """Open benilla as an invisible game master with the camera on a running test's leader."""
+        if not any(a["state"] == "running" and a["leader"] == leader for a in self.state()["attempts"]):
+            return False, "That test is not running any more."
+        if not os.path.exists(BENILLA):
+            return False, "benilla is not built yet: run cargo build --release -p benilla in its folder."
+        # A character stays tied to the copy of a dungeon it was in, and would appear in that one again
+        # whatever party it is sent to: so out of it first, then drop the tie.
+        steps = ["/target " + WATCHER, ".gm on", ".gm visible off", ".gm fly on", ".go xyz -8949 -132 84 0",
+                 ".instance unbind all", ".appear " + leader] + ["/target " + leader, ".gm setview"] * 2
+        env = dict(os.environ, WOW_DATA=FOLDER, WOW_CHAR=WATCHER, WOW_USER=os.environ.get("RA_USER", "ADMINISTRATOR"),
+                   WOW_PASS=os.environ.get("RA_PASS", "ADMINISTRATOR"), BENILLA_HOME=os.path.join(SERVER, "watch"),
+                   WOW_UNATTENDED="1",  # picks the realm by itself, and reconnects
+                   WOW_WIN="1280x800", WOW_PROBE_CHAT=";".join(steps), WOW_PROBE_CHAT_AT="3", WOW_PROBE_CHAT_EVERY="1.8")
+        with self.watch_lock:
+            self.stop_watching()
+            os.makedirs(env["BENILLA_HOME"], exist_ok=True)
+            with open(os.path.join(SERVER, "logs", "watch-stdout.log"), "w") as log:
+                self.watching = subprocess.Popen([BENILLA], cwd=env["BENILLA_HOME"], env=env, stdin=subprocess.DEVNULL,
+                                                 stdout=log, stderr=log, start_new_session=True)
+            with open(os.path.join(SERVER, "run", "watch.pid"), "w") as f:
+                f.write(str(self.watching.pid))
+        return True, "Opening benilla. It takes about 20 seconds to reach %s's party." % leader
+
+    def stop_watching(self):
+        """The account can be in the game once, so a second benilla would throw out the first."""
+        if self.watching:
+            if self.watching.poll() is None:
+                self.watching.terminate()
+                try:
+                    self.watching.wait(5)
+                except subprocess.TimeoutExpired:
+                    self.watching.kill()
+                    self.watching.wait()
+            self.watching = None
+        elif (pid := self.pid_of("watch")) and run(["ps", "-o", "comm=", "-p", str(pid)], 5)[1] == BENILLA:
+            os.kill(pid, signal.SIGTERM)  # started by an earlier panel
+            time.sleep(1)
+
     # ---- the list of tests ----
 
     def catalog(self):
@@ -404,6 +448,8 @@ class Handler(BaseHTTPRequestHandler):
                 ok, message = self.panel.queue(body["test"], body["times"])
             elif self.path == "/api/cancel":
                 ok, message = self.panel.cancel(body["test"])
+            elif self.path == "/api/watch":
+                ok, message = self.panel.watch(body["leader"])
             else:
                 return self.reply(404, {"error": "Not found."})
         except (ValueError, KeyError, TypeError):

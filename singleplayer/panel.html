@@ -261,7 +261,8 @@ function attempt(a) {
     el("summary", {},
       el("div", { className: "top" }, testName(a.test),
         !running && el("span", { className: "verdict " + a.verdict }, a.verdict),
-        el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed))),
+        el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed)),
+        running && el("button", { title: "Open benilla next to this party", onclick: e => { e.preventDefault(); watch(a.leader); } }, "Watch")),
       el("div", { className: "facts" },
         el("span", { className: "dim" }, "Led by " + a.leader + (running || !a.message ? "" : ": " + a.message)), ...facts)),
     more);
@@ -331,6 +332,9 @@ async function search() {
     $("tests").replaceChildren(...r.tests.map(test => el("div", { className: "row" }, testName(test),
       el("button", { disabled: state?.server.status !== "running", onclick: e => queue(test, e.target) }, "Run"))));
   } catch (e) { say(e.message); }
+}
+async function watch(leader) {
+  try { say((await api("/api/watch", { leader })).message, true); } catch (e) { say(e.message); }
 }
 async function queue(test, button) {
   const times = $("times").valueAsNumber;

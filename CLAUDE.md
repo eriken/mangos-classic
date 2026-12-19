@@ -82,6 +82,13 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   listens on 127.0.0.1, checks the Host header and wants an `X-Panel` header on every action, so other
   websites can't use it. `server.sh start` starts it, `server.sh stop` leaves it running for its Start
   button, and stopping it leaves the server running. After changing its Python files: `server.sh panel`.
+- "Watch" on a running test opens benilla (the release build) on the ADMINISTRATOR account's character
+  `Watcher`, as an invisible game master with the camera on the party's leader (`.gm setview` on the target;
+  do it on another member to follow them, on yourself to fly freely). benilla does it all through its
+  `WOW_PROBE_CHAT` switch; its settings are in `<root>/server/watch`, its log in `server/logs/watch-stdout.log`.
+  The character has to leave and unbind the last dungeon first, or it appears in that copy again. To make it on a
+  new database, run benilla with `WOW_UNATTENDED=1`, the account and
+  `WOW_PROBE_CHARCREATE=Watcher,1,8,1 WOW_PROBE_CHARCREATE_KEEP=1`, without `WOW_CHAR`.
   Its Characters and Items pages only read: gear, bags, talents, skills and reputation from the databases
   (an online character as last saved), names and spell texts from the dbc files. The core does not store
   character stats (`character_stats` is empty), so they are not shown. A running test's party links to
