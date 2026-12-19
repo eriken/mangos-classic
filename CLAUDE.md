@@ -234,6 +234,12 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 - Bots walk by the navmesh, which has no doors, so they pass closed ones. The Deadmines' Iron Clad Door is the
   exception since 2026-12-19: the party's leader fires the cannon and waits until it opens (`fire deadmines cannon`).
   They need no gunpowder, as the server does not ask for it; a real player's client does.
+- The tank leads the clear tests and, in any dungeon, starts the fights: the others attack only what already
+  fights while a living tank is there (`AttackAnythingAction::isUseful`).
+- In five-player dungeons the first tank marks a skull (`dungeon skull needed` runs `mark rti`): the enemy with the
+  least health, casters first, until it dies. The others attack the skull, and without one the enemy with the least
+  health. Once the skull is on the tank, the tank goes for the enemy it has the least threat on. A player who tanks
+  marks for themselves. Raids are unchanged. Deadmines with this, 2026-12-19: 4 of 4 clears, no deaths.
 - Five-player test parties have five different classes. Only a tank may double up: a Horde leader who is a
   damage-dealing warrior still needs a warrior tank.
 - With nobody online, playerbots throttles bots, and until 2026-12-19 only a test's host was exempt: the
