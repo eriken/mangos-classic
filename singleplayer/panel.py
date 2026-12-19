@@ -322,13 +322,27 @@ class Panel:
             env = dict(os.environ, WOW_DATA=FOLDER, WOW_CHAR=WATCHER, WOW_USER=os.environ.get("RA_USER", "ADMINISTRATOR"),
                        WOW_PASS=os.environ.get("RA_PASS", "ADMINISTRATOR"), BENILLA_HOME=home,
                        WOW_UNATTENDED="1",  # picks the realm by itself, and reconnects
-                       WOW_WIN="1280x800", WOW_PROBE_CHAT=".spectate " + name, WOW_PROBE_CHAT_AT="1")
+                       WOW_BG="0",  # but somebody looks at it: opens in front, and other windows can cover it
+                       WOW_WIN="1280x800")
             with open(os.path.join(SERVER, "logs", "watch-stdout.log"), "w") as log:
                 self.watching = subprocess.Popen([BENILLA], cwd=home, env=env, stdin=subprocess.DEVNULL,
                                                  stdout=log, stderr=log, start_new_session=True)
             with open(os.path.join(SERVER, "run", "watch.pid"), "w") as f:
                 f.write(str(self.watching.pid))
+            threading.Thread(target=self.spectate_from_start, args=(self.watching, name), daemon=True).start()
         return True, "Opening benilla to spectate %s." % name
+
+    def spectate_from_start(self, benilla, name):
+        """Point a benilla that is still starting at the character, as soon as the watcher is in the game.
+        benilla could send the command itself (WOW_PROBE_CHAT), but then keeps its window above all others."""
+        until = time.time() + 90
+        while time.time() < until:
+            time.sleep(0.5)
+            with self.watch_lock:
+                if self.watching is not benilla or benilla.poll() is not None:
+                    return
+                if WATCHER + " is not in the game" not in ra("spectate %s %s" % (name, WATCHER))[1]:
+                    return
 
     def is_watching(self):
         if self.watching:
