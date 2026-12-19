@@ -42,26 +42,62 @@ namespace Movement
             return true;
 
         // Not for lava with a floor above it: the liquid only counts when it is above the ground there.
-        auto isLava = [terrain](Vector3 const& p)
+        auto isLava = [terrain](Vector3 const& p, float* above = nullptr)
         {
-            return terrain->getLiquidStatus(p.x, p.y, p.z + 1.0f, MAP_LIQUID_TYPE_MAGMA) != LIQUID_MAP_NO_WATER;
+            GridMapLiquidData liquid;
+            if (terrain->getLiquidStatus(p.x, p.y, p.z + 1.0f, MAP_LIQUID_TYPE_MAGMA, &liquid) == LIQUID_MAP_NO_WATER)
+                return false;
+
+            if (above)
+                *above = p.z - liquid.level;
+            return true;
         };
 
         if (isLava(path[0]))
             return true;
 
+        // Floors have cracks, with lava deep below, that a bot walks across: one a few yards wide is no
+        // reason to stop. Where such a stretch began, and how long it is so far.
+        float const crackWidth = 5.0f;
+        float const crackHeight = 3.0f;
+        size_t crackPoint = 0;
+        Vector3 crackStart;
+        float crackLength = 0.0f;
+
         for (size_t i = 1; i < path.size(); ++i)
         {
-            Vector3 const step = path[i] - path[i - 1];
+            Vector3 const from = path[i - 1];
+            Vector3 const step = path[i] - from;
             int const count = std::max(1, int(std::ceil(step.length())));
-            int n = 1;
-            while (n <= count && !isLava(path[i - 1] + step * (float(n) / count)))
-                ++n;
-            if (n > count)
+            bool blocked = false;
+            for (int n = 1; n <= count && !blocked; ++n)
+            {
+                Vector3 const p = from + step * (float(n) / count);
+                float above = 0.0f;
+                if (!isLava(p, &above))
+                {
+                    crackPoint = 0;
+                    continue;
+                }
+
+                if (!crackPoint)
+                {
+                    crackPoint = i;
+                    crackStart = p;
+                    crackLength = 0.0f;
+                }
+                else
+                    crackLength += step.length() / count;
+
+                blocked = above < crackHeight || crackLength > crackWidth || (n == count && i + 1 == path.size());
+            }
+
+            if (!blocked)
                 continue;
 
+            i = crackPoint;
+            path[i] = crackStart;
             // Lava on the way to point i: walk back from there along the path
-            path[i] = path[i - 1] + step * (float(n) / count);
             path.resize(i + 1);
             float back = 2.0f;
             while (path.size() > 1)
