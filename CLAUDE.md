@@ -231,6 +231,9 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 - Since 2026-12-19 they also have a real tank and healer: `HandleGroup` now passes the role it picked to the
   new bot, which chooses its talent build by it. Before, any build came out and most parties had no tank.
   Tanks are warriors and paladins; our builds have none for a tanking druid.
+- Bots walk by the navmesh, which has no doors, so they pass closed ones. The Deadmines' Iron Clad Door is the
+  exception since 2026-12-19: the party's leader fires the cannon and waits until it opens (`fire deadmines cannon`).
+  They need no gunpowder, as the server does not ask for it; a real player's client does.
 - Five-player test parties have five different classes. Only a tank may double up: a Horde leader who is a
   damage-dealing warrior still needs a warrior tank.
 - With nobody online, playerbots throttles bots, and until 2026-12-19 only a test's host was exempt: the
