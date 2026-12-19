@@ -126,6 +126,8 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 - Gear comes from `ai_playerbot_equip_cache` (characters database), built on the first start (50 s).
   Until 2026-12-19 ours was cut off after warriors, paladins and 3 hunter levels, so every other class
   ran nearly naked: earlier survival results are too pessimistic. It now rebuilds itself if incomplete.
+  World bots dressed before that are dressed again, once, when they wear four items or fewer at level 10 or
+  higher (`RandomPlayerbotMgr::ProcessBot`; the log says "was dressed again").
 - The test queue runs at most 50 bots at once, so a 40-player raid waits until dungeon tests finish.
   `singleplayer/ra.py "rndbot runtest cancel <name prefix>"` (or `*`) drops waiting tests, not running ones.
 - `scenario_clear_<dungeon>` (2026-12-19, so far only `ragefire_chasm`) is a full clear: from the entrance
@@ -196,6 +198,9 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   Before, the leader waited only until 40%, and bots started drinking only below 65%. With a real player
   leading nobody is held back, but the bots do drink. Tests: `party_mana_*`, script command `party mana`.
 - Dungeon test parties always have a priest, paladin or shaman (`mgroup ... resurrector=1`).
+- Since 2026-12-19 they also have a real tank and healer: `HandleGroup` now passes the role it picked to the
+  new bot, which chooses its talent build by it. Before, any build came out and most parties had no tank.
+  Tanks are warriors and paladins; our builds have none for a tanking druid.
 - With nobody online, playerbots throttles bots, and until 2026-12-19 only a test's host was exempt: the
   rest of its party slept up to a minute at a time. Results and times from before that are pessimistic.
 - Lava, two changes (2026-12-19). (1) Bots do not path over steep ground (50-60 degrees), so on a ledge
