@@ -304,6 +304,18 @@ class Panel:
             self.forget()
         return ok and reply.startswith("Cancelled"), reply
 
+    def stop_test(self, leader):
+        if not any(a["leader"] == leader and a["state"] == "running" for a in self.state()["attempts"]):
+            return False, "That test is not running any more."
+        ok, reply = ra("rndbot runtest stop " + leader)
+        with self.lock:
+            self.forget()
+        if not ok or not reply.startswith("Stopping"):
+            return False, reply
+        if reply.startswith("Stopping 0 "):
+            return False, "That test is not running any more."
+        return True, "Cancelling the test led by %s." % leader
+
     def watch(self, name):
         """Spectate a character and its group in benilla: in the one already open, else in a new one."""
         if not re.fullmatch(r"[A-Za-z]{2,12}", name):
@@ -471,6 +483,8 @@ class Handler(BaseHTTPRequestHandler):
                 ok, message = self.panel.queue(body["test"], body["times"])
             elif self.path == "/api/cancel":
                 ok, message = self.panel.cancel(body["test"])
+            elif self.path == "/api/stop-test":
+                ok, message = self.panel.stop_test(body["leader"])
             elif self.path == "/api/watch":
                 ok, message = self.panel.watch(body["name"])
             else:

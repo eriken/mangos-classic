@@ -60,7 +60,7 @@ details > summary:hover .name { color: var(--accent); }
 .facts { display: flex; flex-wrap: wrap; gap: 2px 18px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .facts > :first-child { flex-basis: 100%; }
 .verdict { font-size: 13px; font-weight: 600; white-space: nowrap; }
-.PASS { color: var(--good); } .FAIL, .bad { color: var(--bad); } .ABORT, .STOPPED { color: var(--warn); }
+.PASS { color: var(--good); } .FAIL, .bad { color: var(--bad); } .ABORT, .STOPPED, .CANCELLED { color: var(--warn); }
 .pips { display: inline-flex; gap: 3px; margin-right: 6px; }
 .pips i { width: 14px; height: 7px; border-radius: 2px; border: 1px solid var(--accent); }
 .pips i.on { background: var(--accent); }
@@ -262,7 +262,8 @@ function attempt(a) {
       el("div", { className: "top" }, testName(a.test),
         !running && el("span", { className: "verdict " + a.verdict }, a.verdict),
         el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed)),
-        running && el("button", { title: "Spectate this party in benilla", onclick: e => { e.preventDefault(); watch(a.leader); } }, "Watch")),
+        running && el("button", { title: "Spectate this party in benilla", onclick: e => { e.preventDefault(); watch(a.leader); } }, "Watch"),
+        running && el("button", { title: "End this test now", onclick: e => { e.preventDefault(); stopTest(a); } }, "Cancel")),
       el("div", { className: "facts" },
         el("span", { className: "dim" }, "Led by " + a.leader + (running || !a.message ? "" : ": " + a.message)), ...facts)),
     more);
@@ -288,8 +289,8 @@ function show() {
   draw("running", running, () => running.length ? running.map(attempt) : [el("div", { className: "empty" }, "No tests are running.")]);
   draw("finished", finished, () => finished.length ? finished.map(attempt) : [el("div", { className: "empty" }, "Nothing has finished since the server started.")]);
   $("running-count").textContent = running.length || "";
-  const passed = finished.filter(a => a.verdict === "PASS").length;
-  $("finished-count").textContent = finished.length ? `${passed} of ${finished.length} passed` : "";
+  const judged = finished.filter(a => a.verdict !== "CANCELLED"), passed = judged.filter(a => a.verdict === "PASS").length;
+  $("finished-count").textContent = judged.length ? `${passed} of ${judged.length} passed` : "";
 
   const waiting = new Map();
   for (const { test, queued } of state.waiting) waiting.set(test, [...(waiting.get(test) || []), queued]);
@@ -348,6 +349,18 @@ async function cancel(test) {
   try { say((await api("/api/cancel", { test })).message, true); } catch (e) { say(e.message); }
   refresh();
 }
+function stopTest(a) {
+  confirmed(`Cancel ${a.test}, led by ${a.leader}? It ends without a result and its bots are deleted.`, "Cancel test", async () => {
+    try { say((await api("/api/stop-test", { leader: a.leader })).message, true); } catch (e) { say(e.message); }
+    refresh();
+  });
+}
+function confirmed(text, yes, action) {
+  $("confirm-text").textContent = text;
+  $("confirm-yes").textContent = yes;
+  $("confirm-yes").onclick = () => { $("confirm").close(); action(); };
+  $("confirm").showModal();
+}
 async function server(action) {
   try { await api("/api/server", { action }); } catch (e) { say(e.message); }
   refresh();
@@ -355,10 +368,8 @@ async function server(action) {
 function ask(action) {
   const n = state.attempts.filter(a => a.state === "running").length + state.waiting.length;
   if (!n) return server(action);
-  $("confirm-text").textContent = `${n === 1 ? "One test is" : n + " tests are"} running or waiting. ${action === "stop" ? "Stopping" : "Restarting"} the server ends ${n === 1 ? "it" : "them"} without a result and clears the lists here.`;
-  $("confirm-yes").textContent = action === "stop" ? "Stop server" : "Restart server";
-  $("confirm-yes").onclick = () => { $("confirm").close(); server(action); };
-  $("confirm").showModal();
+  confirmed(`${n === 1 ? "One test is" : n + " tests are"} running or waiting. ${action === "stop" ? "Stopping" : "Restarting"} the server ends ${n === 1 ? "it" : "them"} without a result and clears the lists here.`,
+    action === "stop" ? "Stop server" : "Restart server", () => server(action));
 }
 $("confirm-no").onclick = () => $("confirm").close();
 $("start").onclick = () => server("start");

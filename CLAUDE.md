@@ -156,7 +156,8 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   World bots dressed before that are dressed again, once, when they wear four items or fewer at level 10 or
   higher (`RandomPlayerbotMgr::ProcessBot`; the log says "was dressed again").
 - The test queue runs at most 50 bots at once, so a 40-player raid waits until dungeon tests finish.
-  `singleplayer/ra.py "rndbot runtest cancel <name prefix>"` (or `*`) drops waiting tests, not running ones.
+  `singleplayer/ra.py "rndbot runtest cancel <name prefix>"` (or `*`) drops waiting tests;
+  `"rndbot runtest stop <leader>"` (or `*`) ends running ones, which get the result CANCELLED and are not repeated.
 - `scenario_clear_<dungeon>` (2026-12-19, so far `ragefire_chasm` and `deadmines`; `_with_warlock` and
   `_without_warlock` compare parties led by a warrior) is a full clear: from the entrance
   through every boss in order. The `bosses cleared` monitor only sends the leader to the next living
