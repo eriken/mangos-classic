@@ -157,6 +157,11 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   A healer that followed its dead leader used to fail every cast because it counted as moving
   (`ResurrectPartyMemberAction::Execute`). Reach tests therefore no longer ABORT when the leader dies;
   they FAIL on a wipe. With deaths forced, most were revived within 10-25 s.
+- Bots stop about two yards before lava: `StopBeforeLava` in `MoveSplineInit.cpp` cuts every walked bot
+  path there (not slime, falls, transports or real players; a bot already in lava can walk out). Before
+  it, bots backing off (`MovementAction::Flee`) or chasing at an edge went in. Why a whole party did once
+  (2026-12-18) was not caught in a trace; the stored travel routes do not cross lava.
+  `movement_stops_before_lava` walks a bot straight at it: 6 of 6 burned without the cut, 0 of 6 with it.
 - Test parties get `gear=best`, so results are an optimistic ceiling. An ABORT (for example a
   leader that left the dungeon) is retried, up to three attempts. Results vary between runs: repeat a test
   before drawing a conclusion.

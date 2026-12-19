@@ -21,10 +21,74 @@
 #include "packet_builder.h"
 #include "Entities/Unit.h"
 #include "Entities/Transports.h"
+#ifdef ENABLE_PLAYERBOTS
+#include "Entities/Player.h"
+#include "Maps/GridMap.h"
+#endif
 
 namespace Movement
 {
     static thread_local uint32 splineCounter = 1;
+
+#ifdef ENABLE_PLAYERBOTS
+    // Ends a bot's path two yards before lava. The pathfinder avoids lava, but it falls back to a straight
+    // line when it finds no path, and bots pick spots (backing off, chasing to the edge, walking to a body)
+    // without looking at what is there. Returns false when there is nothing left to walk. A path that starts
+    // in lava stays as it is, so that the bot can get out.
+    static bool StopBeforeLava(Unit const& unit, PointsArray& path)
+    {
+        TerrainInfo const* terrain = unit.GetTerrain();
+        if (!terrain)
+            return true;
+
+        // Not for lava with a floor above it: the liquid only counts when it is above the ground there.
+        auto isLava = [terrain](Vector3 const& p)
+        {
+            return terrain->getLiquidStatus(p.x, p.y, p.z + 1.0f, MAP_LIQUID_TYPE_MAGMA) != LIQUID_MAP_NO_WATER;
+        };
+
+        if (isLava(path[0]))
+            return true;
+
+        for (size_t i = 1; i < path.size(); ++i)
+        {
+            Vector3 const step = path[i] - path[i - 1];
+            int const count = std::max(1, int(std::ceil(step.length())));
+            int n = 1;
+            while (n <= count && !isLava(path[i - 1] + step * (float(n) / count)))
+                ++n;
+            if (n > count)
+                continue;
+
+            // Lava on the way to point i: walk back from there along the path
+            path[i] = path[i - 1] + step * (float(n) / count);
+            path.resize(i + 1);
+            float back = 2.0f;
+            while (path.size() > 1)
+            {
+                Vector3 const last = path.back() - path[path.size() - 2];
+                float const length = last.length();
+                if (length > back + 0.1f)
+                {
+                    Vector3& end = path.back();
+                    end = path[path.size() - 2] + last * ((length - back) / length);
+
+                    // A point just under the ground would count as in the lava below it
+                    float const ground = terrain->GetHeightStatic(end.x, end.y, end.z + 2.0f);
+                    if (std::fabs(ground - end.z) < 3.0f)
+                        end.z = ground + 0.05f;
+                    return true;
+                }
+                back -= std::min(back, length);
+                path.pop_back();
+            }
+
+            return false;
+        }
+
+        return true;
+    }
+#endif
 
     int32 MoveSplineInit::Launch()
     {
@@ -88,6 +152,14 @@ namespace Movement
             if (args.slowed != 0.f) // when set always > 0.5
                 args.velocity *= args.slowed;
         }
+
+#ifdef ENABLE_PLAYERBOTS
+        if (!pathEmpty && !transport && !args.flags.falling && unit.IsPlayer() && !static_cast<Player&>(unit).isRealPlayer())
+        {
+            if (!StopBeforeLava(unit, args.path))
+                return 0;
+        }
+#endif
 
         if (!args.Validate(&unit))
             return 0;
