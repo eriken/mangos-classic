@@ -1984,7 +1984,7 @@ bool Player::TeleportTo(uint32 mapid, float x, float y, float z, float orientati
 
     // A player outside the world (already removed from its map) needs the far path even on the same map id: the near path
     // never adds it back to a map.
-    if ((GetMapId() == mapid) && (!m_transport) && !nearOntoTransport && IsInWorld()) // TODO the !m_transport might have unexpected effects when teleporting from transport to other place on same map
+    if ((GetMapId() == mapid) && (!m_transport) && !nearOntoTransport && IsInWorld() && !IsSpectatingOtherCopyOf(mapid)) // TODO the !m_transport might have unexpected effects when teleporting from transport to other place on same map
     {
         // lets reset far teleport flag if it wasn't reset during chained teleports
         SetSemaphoreTeleportFar(false);
@@ -15495,6 +15495,10 @@ DungeonPersistentState* Player::GetBoundInstanceSaveForSelfOrGroup(uint32 mapid)
     if (!mapEntry)
         return nullptr;
 
+    // a spectator goes into the copy of the one it watches, and is never bound to it
+    if (DungeonPersistentState* spectated = GetSpectatedInstanceSave(mapid))
+        return spectated;
+
     InstancePlayerBind* pBind = GetBoundInstance(mapid);
     DungeonPersistentState* state = pBind ? pBind->state : nullptr;
 
@@ -15735,7 +15739,15 @@ void Player::SaveToDB()
     uberInsert.addUInt32(GetUInt32Value(PLAYER_BYTES_2));
     uberInsert.addUInt32(GetUInt32Value(PLAYER_FLAGS));
 
-    if (!IsBeingTeleported())
+    if (m_spectating)
+    {
+        uberInsert.addUInt32(m_spectating->home.mapid);
+        uberInsert.addFloat(finiteAlways(m_spectating->home.coord_x));
+        uberInsert.addFloat(finiteAlways(m_spectating->home.coord_y));
+        uberInsert.addFloat(finiteAlways(m_spectating->home.coord_z));
+        uberInsert.addFloat(finiteAlways(m_spectating->home.orientation));
+    }
+    else if (!IsBeingTeleported())
     {
         uberInsert.addUInt32(GetMapId());
         uberInsert.addFloat(finiteAlways(GetPositionX()));
@@ -15782,7 +15794,7 @@ void Player::SaveToDB()
     else
         uberInsert.addUInt32(0);
 
-    uberInsert.addUInt32(m_ExtraFlags);
+    uberInsert.addUInt32(m_spectating ? m_spectating->extraFlags : m_ExtraFlags);
 
     uberInsert.addUInt32(uint32(m_stableSlots));            // to prevent save uint8 as char
 

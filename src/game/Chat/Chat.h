@@ -684,6 +684,7 @@ class ChatHandler
         bool HandleWhisperRestrictionCommand(char* args);
         bool HandleModifyDrunkCommand(char* args);
         bool HandleSetViewCommand(char* args);
+        bool HandleSpectateCommand(char* args);
 
         bool HandleLoadScriptsCommand(char* args);
 

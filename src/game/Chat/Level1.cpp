@@ -2198,6 +2198,61 @@ bool ChatHandler::HandleSetViewCommand(char* /*args*/)
     return true;
 }
 
+// .spectate <name>|off [spectator]: watches a character and its group, or ends it. The console has to name the spectator.
+bool ChatHandler::HandleSpectateCommand(char* args)
+{
+    bool const off = ExtractLiteralArg(&args, "off") != nullptr;
+
+    Player* target = nullptr;
+    std::string targetName;
+    if (!off && !ExtractPlayerTarget(&args, &target, nullptr, &targetName))
+        return false;
+
+    Player* spectator = m_session ? m_session->GetPlayer() : nullptr;
+    std::string spectatorName;
+    if ((*args || !m_session) && !ExtractPlayerTarget(&args, &spectator, nullptr, &spectatorName))
+        return false;
+
+    // a player that lost its connection stays in the world for a while, and bots never had one
+    if (spectator && !spectator->isRealPlayer())
+    {
+        spectatorName = spectator->GetName();
+        spectator = nullptr;
+    }
+
+    if ((!off && !target) || !spectator)
+    {
+        PSendSysMessage("%s is not in the game.", (!off && !target ? targetName : spectatorName).c_str());
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    if (spectator == target)
+    {
+        SendSysMessage("Nobody can spectate themselves.");
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    if (off)
+    {
+        spectator->StopSpectating();
+        return true;
+    }
+
+    // its group would be mixed up with the one it watches
+    if (spectator->GetGroup() || !spectator->IsInWorld() || spectator->IsTaxiFlying())
+    {
+        SendSysMessage("A spectator must be in the world, on the ground and in no group.");
+        SetSentErrorMessage(true);
+        return false;
+    }
+
+    spectator->StartSpectating(target);
+    PSendSysMessage("%s spectates %s.", spectator->GetName(), target->GetName());
+    return true;
+}
+
 bool ChatHandler::HandleChannelListCommand(char* args)
 {
     uint32 max = 10;

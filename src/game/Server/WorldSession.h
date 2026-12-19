@@ -392,6 +392,7 @@ class WorldSession
         void SendBattleGroundJoinError(uint8 err) const;
 
         static void BuildPartyMemberStatsChangedPacket(Player* player, WorldPacket& data);
+        static void BuildPartyMemberStatsFullPacket(Player* player, WorldPacket& data);
 
         // Account mute time
         time_t m_muteTime;

@@ -755,27 +755,11 @@ void WorldSession::BuildPartyMemberStatsChangedPacket(Player* player, WorldPacke
     }
 }
 
-/*this procedure handles clients CMSG_REQUEST_PARTY_MEMBER_STATS request*/
-void WorldSession::HandleRequestPartyMemberStatsOpcode(WorldPacket& recv_data)
+void WorldSession::BuildPartyMemberStatsFullPacket(Player* player, WorldPacket& data)
 {
-    DEBUG_LOG("WORLD: Received opcode CMSG_REQUEST_PARTY_MEMBER_STATS");
-    ObjectGuid guid;
-    recv_data >> guid;
-
-    Player* player = ObjectAccessor::FindPlayer(guid, false);
-    if (!player)
-    {
-        WorldPacket data(SMSG_PARTY_MEMBER_STATS_FULL, 3 + 4 + 1);
-        data << guid.WriteAsPacked();
-        data << uint32(GROUP_UPDATE_FLAG_STATUS);
-        data << uint8(MEMBER_STATUS_OFFLINE);
-        SendPacket(data);
-        return;
-    }
-
     Unit* pet = player->GetGroupUpdatePet();
 
-    WorldPacket data(SMSG_PARTY_MEMBER_STATS_FULL, 4 + 2 + 2 + 2 + 1 + 2 * 6 + 8 + 1 + 8);
+    data.Initialize(SMSG_PARTY_MEMBER_STATS_FULL, 4 + 2 + 2 + 2 + 1 + 2 * 6 + 8 + 1 + 8);
     data << player->GetPackGUID();
 
     uint32 mask1 = GROUP_UPDATE_FULL;
@@ -888,7 +872,28 @@ void WorldSession::HandleRequestPartyMemberStatsOpcode(WorldPacket& recv_data)
         data << uint8(0);                                   // GROUP_UPDATE_FLAG_PET_NAME
         data << uint32(0);                                  // GROUP_UPDATE_FLAG_PET_AURAS
     }
+}
 
+/*this procedure handles clients CMSG_REQUEST_PARTY_MEMBER_STATS request*/
+void WorldSession::HandleRequestPartyMemberStatsOpcode(WorldPacket& recv_data)
+{
+    DEBUG_LOG("WORLD: Received opcode CMSG_REQUEST_PARTY_MEMBER_STATS");
+    ObjectGuid guid;
+    recv_data >> guid;
+
+    Player* player = ObjectAccessor::FindPlayer(guid, false);
+    if (!player)
+    {
+        WorldPacket data(SMSG_PARTY_MEMBER_STATS_FULL, 3 + 4 + 1);
+        data << guid.WriteAsPacked();
+        data << uint32(GROUP_UPDATE_FLAG_STATUS);
+        data << uint8(MEMBER_STATUS_OFFLINE);
+        SendPacket(data);
+        return;
+    }
+
+    WorldPacket data;
+    BuildPartyMemberStatsFullPacket(player, data);
     SendPacket(data);
 }
 

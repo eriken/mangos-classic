@@ -442,6 +442,9 @@ bool WorldSession::Update(uint32 diff)
         GetPlayer()->GetPlayerbotMgr()->UpdateSessions(0);
 #endif
 
+    if (_player)
+        _player->UpdateSpectating(diff);
+
     // check if we are safe to proceed with logout
     // logout procedure should happen only in World::UpdateSessions() method!!!
     switch (m_sessionState)
@@ -1197,6 +1200,11 @@ void WorldSession::ExecuteOpcode(OpcodeHandler const& opHandle, WorldPacket& pac
         m_anticheat->CharmedAction(packet.GetOpcode());
         return;
     }
+
+    // a spectator only looks on: the exit of a dungeon must not take it outside, and the server alone moves its view
+    if (_player && _player->IsSpectating() && (IsCharacterActionOpcode(packet.GetOpcode()) ||
+        packet.GetOpcode() == CMSG_AREATRIGGER || packet.GetOpcode() == CMSG_FAR_SIGHT))
+        return;
 
     // need prevent do internal far teleports in handlers because some handlers do lot steps
     // or call code that can do far teleports in some conditions unexpectedly for generic way work code

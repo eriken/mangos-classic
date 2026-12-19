@@ -1956,7 +1956,11 @@ bool DungeonMap::Add(Player* player)
 
     // check for existing instance binds
     InstancePlayerBind* playerBind = player->GetBoundInstance(GetId());
-    if (playerBind && playerBind->perm)
+    if (player->IsSpectating())
+    {
+        // only looks on: neither bound to this copy nor held to its own
+    }
+    else if (playerBind && playerBind->perm)
     {
         // cannot enter other instances if bound permanently
         if (playerBind->state != GetPersistanceState())
@@ -2053,10 +2057,10 @@ bool DungeonMap::Add(Player* player)
     m_resetAfterUnload = false;
     m_unloadWhenEmpty = false;
 
-    if (!m_team)
+    if (!m_team && !player->IsSpectating())
         m_team = player->GetTeam();
 
-    if (i_mapEntry->IsNonRaidDungeon())
+    if (i_mapEntry->IsNonRaidDungeon() && !player->IsSpectating())
         player->AddNewInstanceId(GetInstanceId());
 
     // this will acquire the same mutex so it cannot be in the previous block
