@@ -115,7 +115,7 @@ done
 use_server
 
 # The server keeps every test it was given in one list, in order, until it stops. Lines:
-#   "  <waiting|in-flight|completed> x<retries> ["<result>"] [age=<n>s] <name>"
+#   "  <waiting|in-flight|completed> x<retries> ["<result>"] [age=<n>s] queued=<unix time> <name>"
 #   (and " host=<bot>" while in flight: the bot that runs that attempt, our playerbots change)
 # Ours are the entries each of our queue commands added, by position, so a test someone else queues
 # meanwhile is not taken for ours; their hosts tell our attempts in the log from other runs of the

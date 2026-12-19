@@ -234,6 +234,7 @@ function draw(id, data, nodes) {
 
 function attempt(a) {
   const now = a.now, running = a.state === "running", facts = [];
+  if (a.queued) facts.push(el("span", { className: "dim" }, `Queued ${a.queued}` + (a.started ? `, started ${a.started}` : "")));
   if (a.boss_count) {
     const pips = el("span", { className: "pips" });
     for (let i = 0; i < a.boss_count; i++) pips.append(el("i", { className: i < a.bosses.length ? "on" : "" }));
@@ -289,10 +290,10 @@ function show() {
   $("finished-count").textContent = finished.length ? `${passed} of ${finished.length} passed` : "";
 
   const waiting = new Map();
-  for (const test of state.waiting) waiting.set(test, (waiting.get(test) || 0) + 1);
+  for (const { test, queued } of state.waiting) waiting.set(test, [...(waiting.get(test) || []), queued]);
   $("waiting-section").hidden = !waiting.size; $("waiting-count").textContent = state.waiting.length;
-  draw("waiting", state.waiting, () => [...waiting].map(([test, n]) => el("div", { className: "row" },
-    testName(test + (n > 1 ? ` × ${n}` : "")), el("button", { onclick: () => cancel(test) }, "Cancel"))));
+  draw("waiting", state.waiting, () => [...waiting].map(([test, times]) => el("div", { className: "row" },
+    testName(test + (times.length > 1 ? ` × ${times.length}` : "")), times.some(Boolean) && el("span", { className: "dim" }, "Queued " + [...new Set(times.filter(Boolean))].join(", ")), el("button", { onclick: () => cancel(test) }, "Cancel"))));
   for (const b of $("tests").querySelectorAll("button")) b.disabled = !up;
 }
 

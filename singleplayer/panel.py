@@ -52,12 +52,20 @@ def ra(*commands):
     return run([sys.executable, os.path.join(HERE, "ra.py"), *commands], 15)
 
 
+def clock_time(t):
+    """"15:04", with the date when that was not today. Not done in the page: a browser that hides its
+    user's time zone would show UTC."""
+    at = time.localtime(t)
+    return time.strftime("%H:%M" if at[:3] == time.localtime()[:3] else "%d %b %H:%M", at)
+
+
 # ---- the server's log ----
 
 class TestLog:
     """Follows the server's log and keeps one record per test attempt. server.sh empties the log at
     each start, so the attempts are those since then."""
 
+    QUEUED = re.compile(r"\[TestQueue\] .*? \| (\S+) \| queued (\S+), started (\S+)")
     START = re.compile(r"\[TestAction\] Bot (\S+) starting test: (.+)")
     STEP = re.compile(r"\[TestAction\] Bot (\S+) cmd\[\d+\]: (.*?)(?: => .*)?$")
     OBSERVE = re.compile(r"\[TestAction\] Bot (\S+) observing test .*?, elapsed (\d+)s, (.*)")
@@ -76,6 +84,7 @@ class TestLog:
         self.ready = False
         self.attempts = []
         self.current = {}  # leader -> its running attempt
+        self.times = {}  # leader of an attempt about to start -> when it was queued and started
 
     def update(self, pid):
         size = os.path.getsize(LOG) if os.path.exists(LOG) else 0
@@ -95,8 +104,12 @@ class TestLog:
                 self.ready = True
 
     def read(self, line):
+        if m := self.QUEUED.match(line):
+            self.times[m[1]] = [int(time.mktime(time.strptime(t, "%Y-%m-%d_%H-%M-%S"))) for t in m.groups()[1:]]
+            return
         if m := self.START.match(line):
-            attempt = {"id": len(self.attempts) + 1, "test": m[2], "leader": m[1], "verdict": None,
+            queued, started = self.times.pop(m[1], (None, None))
+            attempt = {"queued": queued, "started": started, "id": len(self.attempts) + 1, "test": m[2], "leader": m[1], "verdict": None,
                        "message": "", "step": "starting", "elapsed": None, "party": [], "events": [],
                        "deaths": 0, "bosses": [], "boss_count": None, "now": {}}
             self.attempts.append(attempt)
@@ -155,7 +168,7 @@ class TestLog:
 # ---- the server's state ----
 
 class Panel:
-    PENDING = re.compile(r'  (waiting|in-flight|completed) x(\d+) (?:"(.*?)")?((?: (?:age|host|skips)=\S+)*) (.+)$')
+    PENDING = re.compile(r'  (waiting|in-flight|completed) x(\d+) (?:"(.*?)")?((?: (?:age|host|skips|queued)=\S+)*) (.+)$')
 
     def __init__(self):
         self.lock = threading.Lock()  # guards log, job and the cached state
@@ -208,7 +221,8 @@ class Panel:
                         continue
                     host = re.search(r"host=(\S+)", m[4])
                     if m[1] == "waiting":
-                        out["waiting"].append(m[5])
+                        queued = re.search(r"queued=(\d+)", m[4])
+                        out["waiting"].append({"test": m[5], "queued": clock_time(int(queued[1])) if queued else None})
                     elif m[1] == "in-flight" and host:
                         hosts.add(host[1])
                     elif m[1] == "completed" and host:
@@ -218,6 +232,9 @@ class Panel:
 
         for attempt in self.log.attempts:
             a = dict(attempt)
+            if a["queued"]:
+                late = a["started"] - a["queued"] >= 60
+                a.update(queued=clock_time(a["queued"]), started=clock_time(a["started"]) if late else None)
             if a["verdict"]:
                 a["state"] = "done"
             elif not mangosd:
@@ -266,7 +283,7 @@ class Panel:
 
     def cancel(self, test):
         # The command takes a prefix, so a name that others start with would cancel those too.
-        waiting = self.state()["waiting"]
+        waiting = [w["test"] for w in self.state()["waiting"]]
         if test != "*" and test not in waiting:
             return False, "That test is not waiting any more."
         others = {w for w in waiting if w != test and w.startswith(test)}

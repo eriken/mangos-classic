@@ -160,6 +160,8 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   `"<prefix> <n>"` runs n random ones.
 - Our playerbots changes for this, in `playerbot/strategy/tests/`, `PlayerbotMgr.cpp/.h` and
   `strategy/Engine.cpp`:
+  - a `[TestQueue]` log line when a test starts, with when it was queued and started; `pending` shows
+    `queued=<unix time>`, and the panel shows both;
   - a `[TestParty]` log line when a test starts observing;
   - `[TestDeath]` and `[TestRevive]` log lines for every party member during a test: who, health and
     attackers on the tick before, how many are left alive;
