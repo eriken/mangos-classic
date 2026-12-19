@@ -1,0 +1,343 @@
+"""Characters and items for panel.py, read from the databases and the client's dbc files. Reads only.
+
+The server keeps an online character in memory and saves it now and then, so the database can be some
+minutes behind the game.
+"""
+import os
+import re
+import struct
+import subprocess
+import threading
+
+LIMIT = 100  # rows per search
+
+QUALITIES = ["poor", "common", "uncommon", "rare", "epic", "legendary", "artifact"]
+EQUIPMENT = ["Head", "Neck", "Shoulders", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Ring",
+             "Ring", "Trinket", "Trinket", "Back", "Main hand", "Off hand", "Ranged", "Tabard"]  # slots 0-18
+WORN_AS = {1: "Head", 2: "Neck", 3: "Shoulders", 4: "Shirt", 5: "Chest", 6: "Waist", 7: "Legs", 8: "Feet",
+           9: "Wrists", 10: "Hands", 11: "Ring", 12: "Trinket", 13: "One-hand", 14: "Off hand", 15: "Ranged",
+           16: "Back", 17: "Two-hand", 18: "Bag", 19: "Tabard", 20: "Chest", 21: "Main hand", 22: "Off hand",
+           23: "Held in off hand", 24: "Projectile", 25: "Thrown", 26: "Ranged", 27: "Quiver", 28: "Relic"}
+STATS = {0: "Mana", 1: "Health", 3: "Agility", 4: "Strength", 5: "Intellect", 6: "Spirit", 7: "Stamina"}
+SCHOOLS = ["", "Holy", "Fire", "Nature", "Frost", "Shadow", "Arcane"]
+BINDS = {1: "Binds when picked up", 2: "Binds when equipped", 3: "Binds when used", 4: "Quest item"}
+TRIGGERS = {0: "Use", 1: "Equip", 2: "Chance on hit", 4: "Use", 5: "Use", 6: "Use"}
+STANDINGS = [(42000, "Exalted"), (21000, "Revered"), (9000, "Honored"), (3000, "Friendly"), (0, "Neutral"),
+             (-3000, "Unfriendly"), (-6000, "Hostile"), (-42000, "Hated")]
+SKILL_KINDS = {11: "Professions", 9: "Secondary skills", 6: "Weapon skills"}  # by SkillLine's category
+# Where Spell.dbc keeps the values that descriptions refer to; the first of three where each effect has one.
+FIELD = {"chance": 25, "charges": 26, "duration": 30, "stack": 39, "dice": 64, "base_dice": 67, "points": 76,
+         "radius": 88, "period": 94, "chain": 100, "misc": 106, "max_level": 159, "targets": 163}
+ESCAPES = {"\\n": "\n", "\\t": "\t", "\\\\": "\\", "\\0": ""}
+
+
+def text(value):
+    """A value typed by the user, as SQL: hexadecimal, so nothing in it can end the string."""
+    return "CONVERT(X'%s' USING utf8mb4)" % value.encode("utf-8").hex()
+
+
+def matches(column, query):
+    """SQL: the column contains every word of the query, whatever its case."""
+    words = query.lower().split()
+    return " AND ".join("INSTR(LOWER(CONVERT(%s USING utf8mb4)), %s) > 0" % (column, text(w)) for w in words) or "1"
+
+
+class Data:
+    def __init__(self, dbc):
+        self.dbc = dbc
+        self.lock = threading.Lock()
+        self.tables = {}
+        prefix = subprocess.run(["brew", "--prefix", "mysql@8.4"], capture_output=True, text=True).stdout.strip()
+        self.mysql = os.path.join(prefix, "bin", "mysql") if prefix else "mysql"
+
+    def query(self, sql):
+        """Rows as dictionaries of strings."""
+        done = subprocess.run([self.mysql, "-umangos", "-B", "--default-character-set=utf8mb4", "-e", sql],
+                              env={**os.environ, "MYSQL_PWD": "mangos"}, capture_output=True, text=True,
+                              errors="replace", timeout=15)
+        if done.returncode:
+            raise RuntimeError("The database did not answer: " + done.stderr.strip())
+        lines = done.stdout.split("\n")[:-1]
+        head = lines[0].split("\t") if lines else []
+        return [dict(zip(head, (re.sub(r"\\[nt0\\]", lambda m: ESCAPES[m[0]], v) for v in line.split("\t"))))
+                for line in lines[1:]]
+
+    def table(self, name):
+        """A dbc file, read once: {id: fields}, and a function that reads a string field."""
+        with self.lock:
+            if name not in self.tables:
+                with open(os.path.join(self.dbc, name + ".dbc"), "rb") as f:
+                    data = f.read()
+                _, count, _, size, _ = struct.unpack("<4s4I", data[:20])
+                strings = data[20 + count * size:]
+                rows = struct.iter_unpack("<%di" % (size // 4), data[20:20 + count * size])
+                self.tables[name] = ({r[0]: r for r in rows},
+                                     lambda at: strings[at:strings.index(b"\0", at)].decode("utf-8", "replace"))
+            return self.tables[name]
+
+    def name(self, table, key, field):  # field: where that dbc keeps its English name
+        rows, string = self.table(table)
+        return string(rows[key][field]) if key in rows else ""
+
+    def enchantment(self, key):
+        return self.name("SpellItemEnchantment", key, 13)
+
+    # ---- characters ----
+
+    def characters(self, query, who):
+        where = [matches("c.name", query)]
+        if who in ("bots", "players"):
+            where.append("COALESCE(a.username, '') %s 'RNDBOT%%'" % ("LIKE" if who == "bots" else "NOT LIKE"))
+        rows = self.query(
+            "SELECT c.guid, c.name, c.race, c.class, c.level, c.online, c.map, c.zone, a.username LIKE 'RNDBOT%%' AS bot,"
+            " COUNT(*) OVER () AS found FROM classiccharacters.characters c"
+            " LEFT JOIN classicrealmd.account a ON a.id = c.account"
+            " WHERE c.deleteDate IS NULL AND %s ORDER BY bot, c.online DESC, c.level DESC, c.name LIMIT %d"
+            % (" AND ".join(where), LIMIT))
+        return {"found": int(rows[0]["found"]) if rows else 0, "characters": [self.person(r) for r in rows]}
+
+    def person(self, r):
+        place = [self.name("AreaTable", int(r["zone"]), 11), self.name("Map", int(r["map"]), 4)]
+        return {"id": int(r["guid"]), "name": r["name"], "level": int(r["level"]), "online": r["online"] == "1",
+                "race": self.name("ChrRaces", int(r["race"]), 17), "class": self.name("ChrClasses", int(r["class"]), 5),
+                "bot": r["bot"] == "1", "place": ", ".join(dict.fromkeys(p for p in place if p))}
+
+    def character(self, guid):
+        rows = self.query(
+            "SELECT c.*, a.username LIKE 'RNDBOT%%' AS bot, g.name AS guild FROM classiccharacters.characters c"
+            " LEFT JOIN classicrealmd.account a ON a.id = c.account"
+            " LEFT JOIN classiccharacters.guild_member m ON m.guid = c.guid"
+            " LEFT JOIN classiccharacters.guild g ON g.guildid = m.guildid WHERE c.guid = %d" % guid)
+        if not rows:
+            return None
+        r = rows[0]
+        out = self.person(r)
+        out.update(money=int(r["money"]), played=int(r["totaltime"]), guild="" if r["guild"] == "NULL" else r["guild"],
+                   talents=self.talents(guid, int(r["class"])), skills=self.skills(guid),
+                   reputation=self.reputation(guid, int(r["race"]), int(r["class"])), **self.belongings(guid))
+        return out
+
+    def belongings(self, guid):
+        rows = self.query(
+            "SELECT i.bag, i.slot, i.item, n.itemEntry AS entry, n.count, n.enchantments, n.randomPropertyId AS suffix,"
+            " t.name, t.Quality AS quality, t.ItemLevel AS level FROM classiccharacters.character_inventory i"
+            " JOIN classiccharacters.item_instance n ON n.guid = i.item"
+            " LEFT JOIN classicmangos.item_template t ON t.entry = n.itemEntry"
+            " WHERE i.guid = %d ORDER BY i.bag, i.slot" % guid)
+        worn, bags, bank = [], [], []
+        bank_bags = {r["item"] for r in rows if r["bag"] == "0" and 63 <= int(r["slot"]) < 69}
+        for r in rows:
+            slot, marks = int(r["slot"]), r["enchantments"].split()
+            suffix = self.name("ItemRandomProperties", int(r["suffix"]), 7)
+            item = {"id": int(r["entry"]), "name": (r["name"] + " " + suffix).strip(), "count": int(r["count"]),
+                    "quality": QUALITIES[int(r["quality"])] if r["quality"].isdigit() else "common",
+                    # Seven enchantments of three numbers; the first is the permanent one, 3-6 the suffix's.
+                    "enchant": self.enchantment(int(marks[0])) if marks else "",
+                    "bonuses": [b for b in (self.enchantment(int(m)) for m in marks[9::3]) if b]}
+            if r["bag"] != "0":
+                (bank if r["bag"] in bank_bags else bags).append(item)
+            elif slot < 19:
+                worn.append({"slot": EQUIPMENT[slot], "level": int(r["level"]), **item})
+            elif slot < 39 or 81 <= slot < 97:  # the bags themselves, the backpack, the keyring
+                bags.append(item)
+            elif slot < 69:
+                bank.append(item)
+        return {"worn": worn, "bags": bags, "bank": bank}
+
+    def talents(self, guid, klass):
+        known = {int(r["spell"]) for r in self.query(
+            "SELECT spell FROM classiccharacters.character_spell WHERE disabled = 0 AND guid = %d" % guid)}
+        tabs, string = self.table("TalentTab")
+        mine = sorted((t for t in tabs.values() if t[12] == 1 << (klass - 1)), key=lambda t: t[13])
+        points = {t[0]: 0 for t in mine}
+        for talent in self.table("Talent")[0].values():
+            if talent[1] in points:
+                points[talent[1]] += max((rank for rank, s in enumerate(talent[4:9], 1) if s and s in known), default=0)
+        return [{"name": string(t[1]), "points": points[t[0]]} for t in mine]
+
+    def skills(self, guid):
+        lines, string = self.table("SkillLine")
+        kinds = {kind: [] for kind in SKILL_KINDS.values()}
+        for r in self.query("SELECT skill, value, max FROM classiccharacters.character_skills WHERE guid = %d" % guid):
+            line = lines.get(int(r["skill"]))
+            if line and line[1] in SKILL_KINDS and "Racial" not in string(line[3]):
+                kinds[SKILL_KINDS[line[1]]].append({"name": string(line[3]), "value": int(r["value"]), "max": int(r["max"])})
+        return [{"kind": k, "skills": sorted(v, key=lambda s: s["name"])} for k, v in kinds.items() if v]
+
+    def reputation(self, guid, race, klass):
+        factions, string = self.table("Faction")
+        out = []
+        for r in self.query("SELECT faction, standing, flags FROM classiccharacters.character_reputation"
+                            " WHERE flags & 1 AND guid = %d" % guid):  # flag 1: shown in the game's list
+            f = factions.get(int(r["faction"]))
+            if not f:
+                continue
+            # The database has what was earned on top of where the race and class begin.
+            total = int(r["standing"])
+            for i in range(4):
+                races, classes = f[2 + i], f[6 + i]
+                if (races or classes) and (not races or races >> (race - 1) & 1) and (not classes or classes >> (klass - 1) & 1):
+                    total += f[10 + i]
+                    break
+            low, standing = next((s for s in STANDINGS if total >= s[0]), STANDINGS[-1])
+            out.append({"name": string(f[19]), "standing": standing, "points": total - low, "total": total})
+        return sorted(out, key=lambda f: (-f["total"], f["name"]))
+
+    # ---- items ----
+
+    def items(self, query):
+        where = matches("name", query)
+        if query.strip().isdigit():
+            where = "(%s) OR entry = %d" % (where, int(query))
+        rows = self.query(
+            "SELECT entry, name, Quality, ItemLevel, RequiredLevel, InventoryType, COUNT(*) OVER () AS found"
+            " FROM classicmangos.item_template WHERE %s"
+            " ORDER BY LOWER(CONVERT(name USING utf8mb4)) = LOWER(%s) DESC, ItemLevel DESC, name, entry LIMIT %d"
+            % (where, text(query.strip()), LIMIT))
+        return {"found": int(rows[0]["found"]) if rows else 0, "items": [
+            {"id": int(r["entry"]), "name": r["name"], "quality": QUALITIES[int(r["Quality"])], "level": int(r["ItemLevel"]),
+             "required": int(r["RequiredLevel"]), "slot": WORN_AS.get(int(r["InventoryType"]), "")} for r in rows]}
+
+    def item(self, entry):
+        rows = self.query("SELECT * FROM classicmangos.item_template WHERE entry = %d" % entry)
+        if not rows:
+            return None
+        r = rows[0]
+        n = lambda field: int(float(r[field]))
+        lines = [BINDS.get(n("bonding")), "Unique" if n("maxcount") == 1 else None]
+        kind = next((self.table("ItemSubClass")[1](s[10]) for s in self.subclasses()
+                     if s[0] == n("class") and s[1] == n("subclass")), "")
+        kind = "" if kind == "Miscellaneous" else kind
+        lines.append(", ".join(dict.fromkeys(k for k in (WORN_AS.get(n("InventoryType")), kind) if k)))
+        if n("ContainerSlots"):
+            lines.append("%d slots" % n("ContainerSlots"))
+        damage = [(float(r["dmg_min%d" % i]), float(r["dmg_max%d" % i]), n("dmg_type%d" % i)) for i in range(1, 6)]
+        damage = [d for d in damage if d[1]]
+        for i, (low, high, school) in enumerate(damage):
+            lines.append(" ".join(filter(None, ["+" if i else "", "%d - %d" % (low, high), SCHOOLS[school], "damage"])))
+        if damage and n("delay"):
+            speed = n("delay") / 1000
+            lines.append("Speed %.2f, %.1f damage per second" % (speed, sum(a + b for a, b, _ in damage) / 2 / speed))
+        if n("armor"):
+            lines.append("%d armor" % n("armor"))
+        if n("block"):
+            lines.append("%d block" % n("block"))
+        for i in range(1, 11):
+            if n("stat_value%d" % i) and n("stat_type%d" % i) in STATS:
+                lines.append("%+d %s" % (n("stat_value%d" % i), STATS[n("stat_type%d" % i)]))
+        for school in SCHOOLS[1:]:
+            if n(school.lower() + "_res"):
+                lines.append("%+d %s resistance" % (n(school.lower() + "_res"), school))
+        if n("MaxDurability"):
+            lines.append("Durability %d" % n("MaxDurability"))
+        classes = [self.name("ChrClasses", c, 5) for c in sorted(self.table("ChrClasses")[0]) if n("AllowableClass") >> (c - 1) & 1]
+        if 0 < len(classes) < 9:
+            lines.append("Classes: " + ", ".join(classes))
+        if n("RequiredLevel"):
+            lines.append("Requires level %d" % n("RequiredLevel"))
+        if n("RequiredSkill"):
+            lines.append("Requires %s (%d)" % (self.name("SkillLine", n("RequiredSkill"), 3), n("RequiredSkillRank")))
+        if n("itemset"):
+            lines.append("Set: " + self.name("ItemSet", n("itemset"), 1))
+        effects = []
+        for i in range(1, 6):
+            if spell := n("spellid_%d" % i):
+                what = self.spell(spell)
+                if what:
+                    effects.append("%s: %s" % (TRIGGERS.get(n("spelltrigger_%d" % i), "Effect"), what))
+        if n("RandomProperty"):
+            effects.append("Gets a random suffix, such as “of the Bear”.")
+        return {"id": entry, "name": r["name"], "quality": QUALITIES[n("Quality")], "level": n("ItemLevel"),
+                "lines": [line for line in lines if line], "effects": effects, "quote": r["description"],
+                "price": n("SellPrice")}
+
+    def subclasses(self):  # this dbc has no id of its own: its rows are keyed by class and subclass
+        with self.lock:
+            if "subclasses" not in self.tables:
+                with open(os.path.join(self.dbc, "ItemSubClass.dbc"), "rb") as f:
+                    data = f.read()
+                _, count, _, size, _ = struct.unpack("<4s4I", data[:20])
+                self.tables["subclasses"] = list(struct.iter_unpack("<%di" % (size // 4), data[20:20 + count * size]))
+        self.table("ItemSubClass")
+        return self.tables["subclasses"]
+
+    # ---- spell descriptions ----
+
+    # $s1, $12345d, $/10;s1, $*2;s1: a value of this spell or of another, perhaps divided or multiplied.
+    VALUE = re.compile(r"\$(?:([/*])(\d+);)?(\d+)?([a-zA-Z])(\d)?")
+
+    def spell(self, key):
+        """A spell's description with its values filled in, or its name if it has none."""
+        spells, string = self.table("Spell")
+        if key not in spells:
+            return ""
+        description = string(spells[key][138])
+        if not description:
+            return string(spells[key][120])
+        last = [1]  # the number that a following "$lpoint:points;" depends on
+
+        def plural(m):
+            return m[1] if last[0] == 1 else m[2]
+
+        def value(m):
+            operator, factor, other, letter, index = m.groups()
+            spell = spells.get(int(other)) if other else spells[key]
+            shown = self.spell_value(spell, letter, int(index or 1) - 1) if spell else None
+            if shown is None:
+                return m[0]
+            if isinstance(shown, str):
+                return shown
+            low, high = shown
+            if operator:
+                low, high = (x / int(factor) if operator == "/" else x * int(factor) for x in (low, high))
+            last[0] = high
+            return "%g" % low if low == high else "%g to %g" % (low, high)
+
+        parts = re.split(r"(\$l[^:;]*:[^;]*;)", description)
+        out = ""
+        for part in parts:
+            m = re.fullmatch(r"\$l([^:;]*):([^;]*);", part)
+            out += plural(m) if m else self.VALUE.sub(value, part)
+        out = re.sub(r"\$g([^:;]*):([^;]*);", r"\1/\2", out).replace("$z", "your home")  # "his/her"
+        return re.sub(r"\s+", " ", out).strip()
+
+    def spell_value(self, s, letter, effect):
+        if not 0 <= effect < 3:
+            return None
+        letter = letter.lower() if letter != "M" else "M"
+        dice, base = s[FIELD["dice"] + effect], s[FIELD["base_dice"] + effect]
+        points = s[FIELD["points"] + effect]
+        low, high = abs(points + base), abs(points + max(dice * base, base))
+        low, high = min(low, high), max(low, high)
+        duration = self.table("SpellDuration")[0].get(s[FIELD["duration"]], (0, 0))[1]
+        period = s[FIELD["period"] + effect]
+        real = lambda table, index: struct.unpack("<f", struct.pack("<i", self.table(table)[0][index][1]))[0]
+        if letter == "s":
+            return low, high
+        if letter == "m":
+            return low, low
+        if letter == "M":
+            return high, high
+        if letter == "d":
+            if duration < 0:
+                return "until cancelled"
+            seconds = duration / 1000
+            for unit, size in (("hour", 3600), ("min", 60)):
+                if seconds >= size:
+                    amount = seconds / size
+                    return "%g %s%s" % (round(amount, 1), unit, "s" if unit == "hour" and amount != 1 else "")
+            return "%g sec" % seconds
+        if letter == "t":
+            return period / 1000, period / 1000
+        if letter == "o":
+            ticks = duration // period if period and duration > 0 else 1
+            return low * ticks, high * ticks
+        simple = {"h": s[FIELD["chance"]], "n": s[FIELD["charges"]], "u": s[FIELD["stack"]],
+                  "q": s[FIELD["misc"] + effect], "x": s[FIELD["chain"] + effect], "i": s[FIELD["targets"]], "v": s[FIELD["max_level"]]}
+        if letter in simple:
+            return simple[letter], simple[letter]
+        if letter == "a" and s[FIELD["radius"] + effect]:
+            radius = real("SpellRadius", s[FIELD["radius"] + effect])
+            return radius, radius
+        return None
+

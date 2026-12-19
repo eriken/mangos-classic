@@ -42,7 +42,7 @@ singleplayer/db.sh install [--force]              # databases from <root>/classi
 singleplayer/db.sh update                         # after upstream SQL changes; keeps characters (1 min)
 WOW_DATA=/path/to/WoW/Data singleplayer/extract.sh [--force]   # dbc, maps, vmaps, mmaps (6 min)
 singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the background
-singleplayer/panel.py [--port <n>] [--open]       # web page for the server and bot tests: http://127.0.0.1:8090/
+singleplayer/panel.py [--port <n>] [--open]       # web page: server, bot tests, characters, items (port 8090)
 ```
 
 Bot tests (see "Bot tests" below):
@@ -70,12 +70,15 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   `configure.sh` writes `<root>/server/etc/*.conf` from the `.dist` files plus those overrides, and fails
   on a key the `.dist` file lacks, so an upstream rename can't drop a setting silently. Personal changes
   go in `<root>/server/etc/<name>.local.conf`, which wins and is not committed.
-- `panel.py` (with `panel.html`, Python standard library only) is our local control page: start, stop and
+- `panel.py` (with `panel.html` and `panel_data.py`, Python standard library only) is our local control page: start, stop and
   restart the server; search, queue and cancel bot tests; follow the attempts since the server started
   (party, deaths, revivals, boss kills, verdict). It reads the log and calls `server.sh`, `ra.py` and
   `bottest.sh list --refresh`, so it needs changing when the `[Test...]` log lines or the `pending` format do. It
   listens on 127.0.0.1, checks the Host header and wants an `X-Panel` header on every action, so other
   websites can't use it. Stopping it leaves the server running.
+  Its Characters and Items pages only read: gear, bags, talents, skills and reputation from the databases
+  (an online character as last saved), names and spell texts from the dbc files. The core does not store
+  character stats (`character_stats` is empty), so they are not shown.
 - Accounts: upstream's seeded local test accounts, password equal to the name: `ADMINISTRATOR` (GM
   level 3), `GAMEMASTER`, `MODERATOR`, `PLAYER`.
 - Play: `cd <root>/benilla && WOW_DATA=/path/to/WoW/Data cargo run --release -p benilla`.

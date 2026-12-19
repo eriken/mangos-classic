@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""A local web page to run the server and the bot tests.
+"""A local web page to run the server and the bot tests, and to look up characters and items.
 
 Usage: singleplayer/panel.py [--port <n>] [--open]
   --port   port on 127.0.0.1 (default 8090)
   --open   open the page in the browser
 
 It only uses what the scripts use: server.sh, the remote console (ra.py), the list of tests that
-bottest.sh keeps, and the server's log. Stopping the panel (Ctrl-C) leaves the server and its tests
+bottest.sh keeps, and the server's log; characters and items come from the databases (panel_data.py). Stopping the panel (Ctrl-C) leaves the server and its tests
 running. It answers this computer only, and refuses requests that other websites make through the browser.
 """
 import argparse
@@ -20,6 +20,9 @@ import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
+
+sys.dont_write_bytecode = True  # no __pycache__ in the repo
+from panel_data import Data  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("WOW_CLASSIC_ROOT") or os.path.dirname(os.path.dirname(HERE))
@@ -296,6 +299,7 @@ class Panel:
 
 class Handler(BaseHTTPRequestHandler):
     panel = None
+    data = None
     hosts = ()
 
     def log_message(self, *args):
@@ -329,8 +333,22 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.panel.state())
         elif path == "/api/tests":
             self.reply(200, self.panel.search(parse_qs(query).get("q", [""])[0]))
+        elif re.fullmatch(r"/api/(characters|items)(/\d{1,9})?", path):
+            self.look_up(path.split("/")[2:], parse_qs(query))
         else:
             self.reply(404, {"error": "Not found."})
+
+    def look_up(self, path, query):
+        """/api/characters and /api/items search; with a number after it, one of them."""
+        words, who = (query.get(key, [""])[0][:100] for key in ("q", "who"))
+        try:
+            if len(path) == 2:
+                found = (self.data.character if path[0] == "characters" else self.data.item)(int(path[1]))
+            else:
+                found = self.data.characters(words, who) if path[0] == "characters" else self.data.items(words)
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            return self.reply(500, {"error": str(e)})
+        self.reply(200, found) if found else self.reply(404, {"error": "There is no such %s any more." % path[0][:-1]})
 
     def do_POST(self):
         if not self.allowed():
@@ -354,11 +372,12 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="A local web page to run the server and the bot tests.")
+    parser = argparse.ArgumentParser(description="A local web page for the server, the bot tests, characters and items.")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--open", action="store_true", help="open the page in the browser")
     args = parser.parse_args()
     Handler.panel = Panel()
+    Handler.data = Data(os.path.join(SERVER, "data", "dbc"))
     Handler.hosts = ("127.0.0.1:%d" % args.port, "localhost:%d" % args.port)
     try:
         web = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)

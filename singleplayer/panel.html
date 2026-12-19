@@ -73,6 +73,35 @@ details > summary:hover .name { color: var(--accent); }
 .search label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .search input[type=number] { width: 60px; }
 #tests { max-height: 70vh; overflow-y: auto; }
+nav { display: flex; gap: 4px; margin-right: 12px; }
+nav a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radius: 6px; }
+nav a:hover { color: var(--text); }
+nav a[aria-current] { color: var(--text); background: var(--bg); font-weight: 600; }
+select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
+.browse { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); }
+.browse section { margin: 0; }
+@media (max-width: 860px) { .browse { grid-template-columns: minmax(0, 1fr); } }
+.results { max-height: 75vh; overflow-y: auto; }
+a.pick { display: block; padding: 8px 14px; color: inherit; text-decoration: none; }
+a.pick:hover, a.pick[aria-current] { background: var(--bg); }
+a.pick b, .gear a { font-weight: 600; }
+.sub { font-size: 14px; color: var(--dim); }
+.sheet { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
+.sheet h2 { font-size: 20px; margin: 0; }
+.sheet h3 { font-size: 15px; margin: 22px 0 6px; }
+.sheet p { margin: 4px 0; }
+.sheet table { border-collapse: collapse; width: 100%; font-size: 14px; }
+.sheet td { padding: 4px 14px 4px 0; vertical-align: top; border-top: 1px solid var(--line); }
+.sheet td:first-child { white-space: nowrap; }
+.sheet td.num { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.sheet a { text-decoration: none; }
+.sheet a:hover { text-decoration: underline; }
+.things { display: flex; flex-wrap: wrap; gap: 4px 18px; font-size: 14px; }
+.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 32px; }
+.effect { color: var(--good); }
+.poor { color: var(--dim); } .common { color: var(--text); }
+.uncommon { color: light-dark(#1b7a12, #4fd83f); } .rare { color: light-dark(#0059b8, #5aa7ff); }
+.epic { color: light-dark(#8427c4, #c583f5); } .legendary, .artifact { color: light-dark(#b05400, #ff9d3c); }
 dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); max-width: 420px; padding: 20px; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 dialog div { display: flex; justify-content: flex-end; gap: 8px; }
@@ -80,6 +109,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
 </head>
 <body>
 <header><div class="wrap">
+  <nav><a href="#tests">Tests</a><a href="#characters">Characters</a><a href="#items">Items</a></nav>
   <div class="status"><h1><span class="dot" id="dot"></span><span id="status">Connecting…</span></h1></div>
   <button id="start" class="main" hidden>Start server</button>
   <button id="restart" hidden>Restart</button>
@@ -88,7 +118,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
 <div class="wrap">
   <div class="notice" id="lost" role="alert" hidden>The panel itself is not answering. Start it again with singleplayer/panel.py.</div>
   <div class="notice" id="problem" role="alert" hidden></div>
-  <main>
+  <main id="page-tests">
     <div>
       <section><h2>Running <span id="running-count"></span></h2><div class="list" id="running"></div></section>
       <section id="waiting-section" hidden><div class="top"><h2 style="flex:1">Waiting <span id="waiting-count"></span></h2>
@@ -105,6 +135,25 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
       <div class="notice" id="queued" role="status" hidden></div>
       <div class="list" id="tests"></div>
     </section>
+  </main>
+  <main id="page-characters" class="browse" hidden>
+    <section>
+      <div class="search">
+        <input type="search" id="characters-query" placeholder="Search by name" aria-label="Search characters">
+        <select id="who" aria-label="Which characters"><option value="all">Everyone</option><option value="players">Players</option><option value="bots">Bots</option></select>
+      </div>
+      <p class="sub" id="characters-found" style="margin:0 0 8px"></p>
+      <div class="list results" id="characters-list"></div>
+    </section>
+    <section id="characters-sheet"></section>
+  </main>
+  <main id="page-items" class="browse" hidden>
+    <section>
+      <div class="search"><input type="search" id="items-query" placeholder="Search by name or item number" aria-label="Search items"></div>
+      <p class="sub" id="items-found" style="margin:0 0 8px"></p>
+      <div class="list results" id="items-list"></div>
+    </section>
+    <section id="items-sheet"></section>
   </main>
 </div>
 <dialog id="confirm"><p id="confirm-text" style="margin-top:0"></p>
@@ -265,6 +314,93 @@ $("start").onclick = () => server("start");
 $("stop").onclick = () => ask("stop");
 $("restart").onclick = () => ask("restart");
 $("cancel-all").onclick = () => cancel("*");
+
+// ---- characters and items ----
+
+const money = c => c ? [[Math.floor(c / 10000), "g"], [Math.floor(c / 100) % 100, "s"], [c % 100, "c"]].filter(([n]) => n).map(([n, u]) => n.toLocaleString("en") + u).join(" ") : "no money";
+const played = s => s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.floor(s / 60)}m`;
+const itemLink = i => el("a", { href: "#items/" + i.id, className: i.quality }, i.name + (i.count > 1 ? ` × ${i.count}` : ""));
+const table = (rows) => el("table", {}, ...rows.map(cells => el("tr", {}, ...cells)));
+
+const kinds = {
+  characters: {
+    path: () => `/api/characters?who=${$("who").value}&q=`,
+    none: "No character matches.", hint: "Choose a character to see its gear, bags, skills and reputation.",
+    row: c => [el("b", {}, c.name), el("div", { className: "sub" }, `Level ${c.level} ${c.race} ${c.class}${c.bot ? "" : ", player"}${c.online ? ", online" : ""}`)],
+    sheet: characterSheet,
+  },
+  items: {
+    path: () => "/api/items?q=",
+    none: "No item matches.", hint: "Choose an item to see its details.",
+    row: i => [el("b", { className: i.quality }, i.name), el("div", { className: "sub" }, [i.slot, `item level ${i.level}`, i.required && `requires ${i.required}`].filter(Boolean).join(", "))],
+    sheet: itemSheet,
+  },
+};
+
+function characterSheet(c) {
+  const spec = c.talents.map(t => t.points).join("/"), main = c.talents.reduce((a, b) => b.points > a.points ? b : a, { points: 0 });
+  const sheet = el("div", { className: "sheet" }, el("h2", {}, c.name),
+    el("p", {}, `Level ${c.level} ${c.race} ${c.class}` + (main.points ? `, ${main.name} (${spec})` : "")),
+    el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place, c.guild && `<${c.guild}>`].filter(Boolean).join(", ")),
+    el("p", { className: "sub" }, `${money(c.money)}, played ${played(c.played)}`),
+    c.online && el("p", { className: "sub" }, "The server saves online characters now and then, so this can be some minutes old."));
+  sheet.append(el("h3", {}, "Gear"), c.worn.length ? table(c.worn.map(i => [el("td", { className: "dim" }, i.slot),
+    el("td", {}, itemLink(i), ...[i.enchant, ...i.bonuses].filter(Boolean).map(e => el("div", { className: "effect" }, e))),
+    el("td", { className: "num dim" }, i.level)])) : el("p", { className: "dim" }, "Wears nothing."));
+  for (const [title, items] of [["Bags", c.bags], ["Bank", c.bank]])
+    if (items.length) sheet.append(el("h3", {}, title), el("div", { className: "things" }, ...items.map(itemLink)));
+  const columns = el("div", { className: "columns" });
+  for (const k of c.skills) columns.append(el("div", {}, el("h3", {}, k.kind), table(k.skills.map(s => [el("td", {}, s.name), el("td", { className: "num" }, String(s.value))]))));
+  if (c.reputation.length) columns.append(el("div", {}, el("h3", {}, "Reputation"), table(c.reputation.map(f => [el("td", {}, f.name), el("td", { className: "num" }, `${f.standing}${f.points ? " +" + f.points.toLocaleString("en") : ""}`)]))));
+  sheet.append(columns);
+  return sheet;
+}
+
+function itemSheet(i) {
+  return el("div", { className: "sheet" }, el("h2", { className: i.quality }, i.name),
+    el("p", { className: "sub" }, `Item level ${i.level}, item ${i.id}`), ...i.lines.map(l => el("p", {}, l)),
+    ...i.effects.map(e => el("p", { className: "effect" }, e)), i.quote && el("p", { className: "dim" }, `“${i.quote}”`),
+    el("p", { className: "sub" }, i.price ? "Sells for " + money(i.price) : "Can’t be sold to a vendor"));
+}
+
+const turn = { characters: 0, items: 0 };
+async function browse(kind) {
+  const mine = ++turn[kind], k = kinds[kind], query = $(kind + "-query").value;
+  try {
+    const r = await api(k.path() + encodeURIComponent(query));
+    if (mine !== turn[kind]) return;
+    $(kind + "-found").textContent = !r.found ? k.none : r.found > r[kind].length ? `${r.found.toLocaleString("en")} found; the first ${r[kind].length} are shown.` : `${r.found} found`;
+    $(kind + "-list").hidden = !r.found;
+    $(kind + "-list").replaceChildren(...r[kind].map(x => el("a", { className: "pick", href: `#${kind}/${x.id}` }, ...k.row(x))));
+    mark();
+  } catch (e) { $(kind + "-found").textContent = e.message; }
+}
+function mark() {
+  for (const a of document.querySelectorAll("a.pick")) a.toggleAttribute("aria-current", a.getAttribute("href") === location.hash);
+}
+let looked = 0;
+async function route() {
+  const [page, id] = location.hash.slice(1).split("/"), kind = kinds[page] ? page : "tests", mine = ++looked;
+  for (const name of ["tests", "characters", "items"]) $("page-" + name).hidden = name !== kind;
+  for (const a of document.querySelectorAll("nav a")) a.hash === "#" + kind ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  if (kind === "tests") return;
+  if (!turn[kind]) browse(kind);
+  mark();
+  const sheet = $(kind + "-sheet");
+  if (!/^\d+$/.test(id || "")) return sheet.replaceChildren(el("p", { className: "dim" }, kinds[kind].hint));
+  try {
+    const data = await api(`/api/${kind}/${id}`);
+    if (mine !== looked) return;
+    sheet.replaceChildren(kinds[kind].sheet(data));
+  } catch (e) { if (mine === looked) sheet.replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); }
+  if (sheet.getBoundingClientRect().top > innerHeight * .7 || sheet.getBoundingClientRect().top < 0) sheet.scrollIntoView();
+}
+const pause = {};
+for (const kind of Object.keys(kinds)) $(kind + "-query").oninput = () => { clearTimeout(pause[kind]); pause[kind] = setTimeout(browse, 200, kind); };
+$("who").onchange = () => browse("characters");
+addEventListener("hashchange", route);
+route();
+
 let typing;
 $("query").oninput = () => { clearTimeout(typing); typing = setTimeout(search, 200); };
 $("query").value = localStorage.getItem("query") ?? "ragefire";
