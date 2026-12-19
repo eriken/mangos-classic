@@ -1,0 +1,4 @@
+## Interface: 11200
+## Title: Spectator
+## Notes: The screen of a spectator (.spectate): the watched group and its targets instead of the own character.
+Spectator.lua

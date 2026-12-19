@@ -1,0 +1,7 @@
+<Bindings>
+  <Binding name="SPECTATOR1">Spectator_Pick(1)</Binding>
+  <Binding name="SPECTATOR2">Spectator_Pick(2)</Binding>
+  <Binding name="SPECTATOR3">Spectator_Pick(3)</Binding>
+  <Binding name="SPECTATOR4">Spectator_Pick(4)</Binding>
+  <Binding name="SPECTATOR5">Spectator_Pick(5)</Binding>
+</Bindings>

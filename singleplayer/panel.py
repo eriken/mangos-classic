@@ -14,6 +14,7 @@ import argparse
 import json
 import os
 import re
+import shutil
 import signal
 import struct
 import subprocess
@@ -303,29 +304,37 @@ class Panel:
             self.forget()
         return ok and reply.startswith("Cancelled"), reply
 
-    def watch(self, leader):
-        """Open benilla as an invisible game master with the camera on a running test's leader."""
-        if not any(a["state"] == "running" and a["leader"] == leader for a in self.state()["attempts"]):
-            return False, "That test is not running any more."
-        if not os.path.exists(BENILLA):
-            return False, "benilla is not built yet: run cargo build --release -p benilla in its folder."
-        # A character stays tied to the copy of a dungeon it was in, and would appear in that one again
-        # whatever party it is sent to: so out of it first, then drop the tie.
-        steps = ["/target " + WATCHER, ".gm on", ".gm visible off", ".gm fly on", ".go xyz -8949 -132 84 0",
-                 ".instance unbind all", ".appear " + leader] + ["/target " + leader, ".gm setview"] * 2
-        env = dict(os.environ, WOW_DATA=FOLDER, WOW_CHAR=WATCHER, WOW_USER=os.environ.get("RA_USER", "ADMINISTRATOR"),
-                   WOW_PASS=os.environ.get("RA_PASS", "ADMINISTRATOR"), BENILLA_HOME=os.path.join(SERVER, "watch"),
-                   WOW_UNATTENDED="1",  # picks the realm by itself, and reconnects
-                   WOW_WIN="1280x800", WOW_PROBE_CHAT=";".join(steps), WOW_PROBE_CHAT_AT="3", WOW_PROBE_CHAT_EVERY="1.8")
+    def watch(self, name):
+        """Spectate a character and its group in benilla: in the one already open, else in a new one."""
+        if not re.fullmatch(r"[A-Za-z]{2,12}", name):
+            raise ValueError(name)
         with self.watch_lock:
+            _, reply = ra("spectate %s %s" % (name, WATCHER))
+            if " spectates " not in reply and WATCHER + " is not in the game" not in reply:
+                return False, reply.replace("Player not found!", name + " is not in the game.")
+            if self.is_watching() and " spectates " in reply:
+                return True, "Switching the open benilla to %s." % name
+            if not os.path.exists(BENILLA):
+                return False, "benilla is not built yet: run cargo build --release -p benilla in its folder."
             self.stop_watching()
-            os.makedirs(env["BENILLA_HOME"], exist_ok=True)
+            home = os.path.join(SERVER, "watch")
+            shutil.copytree(os.path.join(HERE, "addons"), os.path.join(home, "AddOns"), dirs_exist_ok=True)
+            env = dict(os.environ, WOW_DATA=FOLDER, WOW_CHAR=WATCHER, WOW_USER=os.environ.get("RA_USER", "ADMINISTRATOR"),
+                       WOW_PASS=os.environ.get("RA_PASS", "ADMINISTRATOR"), BENILLA_HOME=home,
+                       WOW_UNATTENDED="1",  # picks the realm by itself, and reconnects
+                       WOW_WIN="1280x800", WOW_PROBE_CHAT=".spectate " + name, WOW_PROBE_CHAT_AT="1")
             with open(os.path.join(SERVER, "logs", "watch-stdout.log"), "w") as log:
-                self.watching = subprocess.Popen([BENILLA], cwd=env["BENILLA_HOME"], env=env, stdin=subprocess.DEVNULL,
+                self.watching = subprocess.Popen([BENILLA], cwd=home, env=env, stdin=subprocess.DEVNULL,
                                                  stdout=log, stderr=log, start_new_session=True)
             with open(os.path.join(SERVER, "run", "watch.pid"), "w") as f:
                 f.write(str(self.watching.pid))
-        return True, "Opening benilla. It takes about 20 seconds to reach %s's party." % leader
+        return True, "Opening benilla to spectate %s." % name
+
+    def is_watching(self):
+        if self.watching:
+            return self.watching.poll() is None
+        pid = self.pid_of("watch")  # started by an earlier panel
+        return bool(pid) and run(["ps", "-o", "comm=", "-p", str(pid)], 5)[1] == BENILLA
 
     def stop_watching(self):
         """The account can be in the game once, so a second benilla would throw out the first."""
@@ -338,8 +347,8 @@ class Panel:
                     self.watching.kill()
                     self.watching.wait()
             self.watching = None
-        elif (pid := self.pid_of("watch")) and run(["ps", "-o", "comm=", "-p", str(pid)], 5)[1] == BENILLA:
-            os.kill(pid, signal.SIGTERM)  # started by an earlier panel
+        elif self.is_watching():
+            os.kill(self.pid_of("watch"), signal.SIGTERM)
             time.sleep(1)
 
     # ---- the list of tests ----
@@ -449,7 +458,7 @@ class Handler(BaseHTTPRequestHandler):
             elif self.path == "/api/cancel":
                 ok, message = self.panel.cancel(body["test"])
             elif self.path == "/api/watch":
-                ok, message = self.panel.watch(body["leader"])
+                ok, message = self.panel.watch(body["name"])
             else:
                 return self.reply(404, {"error": "Not found."})
         except (ValueError, KeyError, TypeError):

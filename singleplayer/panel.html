@@ -161,6 +161,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
 <div class="wrap">
   <div class="notice" id="lost" role="alert" hidden>The panel itself is not answering. Start it again with singleplayer/panel.py.</div>
   <div class="notice" id="problem" role="alert" hidden></div>
+  <div class="notice" id="queued" role="status" hidden></div>
   <main id="page-tests">
     <div>
       <section><h2>Running <span id="running-count"></span></h2><div class="list" id="running"></div></section>
@@ -175,7 +176,6 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
         <label>Times <input type="number" id="times" min="1" max="20" value="1"></label>
       </div>
       <p class="dim" id="found" style="margin:0 0 8px;font-size:14px"></p>
-      <div class="notice" id="queued" role="status" hidden></div>
       <div class="list" id="tests"></div>
     </section>
   </main>
@@ -262,7 +262,7 @@ function attempt(a) {
       el("div", { className: "top" }, testName(a.test),
         !running && el("span", { className: "verdict " + a.verdict }, a.verdict),
         el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed)),
-        running && el("button", { title: "Open benilla next to this party", onclick: e => { e.preventDefault(); watch(a.leader); } }, "Watch")),
+        running && el("button", { title: "Spectate this party in benilla", onclick: e => { e.preventDefault(); watch(a.leader); } }, "Watch")),
       el("div", { className: "facts" },
         el("span", { className: "dim" }, "Led by " + a.leader + (running || !a.message ? "" : ": " + a.message)), ...facts)),
     more);
@@ -333,8 +333,8 @@ async function search() {
       el("button", { disabled: state?.server.status !== "running", onclick: e => queue(test, e.target) }, "Run"))));
   } catch (e) { say(e.message); }
 }
-async function watch(leader) {
-  try { say((await api("/api/watch", { leader })).message, true); } catch (e) { say(e.message); }
+async function watch(name) {
+  try { say((await api("/api/watch", { name })).message, true); } catch (e) { say(e.message); }
 }
 async function queue(test, button) {
   const times = $("times").valueAsNumber;
@@ -459,7 +459,8 @@ function characterSheet(c) {
       el("p", {}, `Level ${c.level} ${c.race} ${c.class}` + (main.points ? `, ${main.name} (${spec})` : "")),
       test && el("p", { className: "sub" }, "In a test: ", el("a", { href: "#tests" }, test.test), `, led by ${test.leader}`)),
     el("div", {}, counted.length > 0 && el("p", {}, `Average item level ${Math.round(counted.reduce((n, i) => n + i.level, 0) / counted.length)}`),
-      el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place].filter(Boolean).join(", ")),
+      el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place].filter(Boolean).join(", "),
+        c.online && state?.server.status === "running" && el("button", { style: "margin-left:8px", title: "Spectate this character in benilla", onclick: () => watch(c.name) }, "Watch")),
       el("p", { className: "sub" }, `${money(c.money)}, played ${played(c.played)}`))), plate(c));
   if (c.online) sheet.append(el("p", { className: "sub", style: "margin-top:8px" }, "The server saves online characters now and then, so this can be some minutes old."));
   const stats = el("div", { className: "columns" });
