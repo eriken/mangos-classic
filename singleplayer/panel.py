@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
-"""A local web page to run the server and the bot tests, and to look up characters and items.
+"""A local web page to run the server and the bot tests, and to look up characters.
 
 Usage: singleplayer/panel.py [--port <n>] [--open]
   --port   port on 127.0.0.1 (default 8090)
   --open   open the page in the browser
 
 It only uses what the scripts use: server.sh, the remote console (ra.py), the list of tests that
-bottest.sh keeps, and the server's log; characters and items come from the databases (panel_data.py),
+bottest.sh keeps, and the server's log; characters and their gear come from the databases (panel_data.py),
 their pictures and models from the game client (panel_art.py; WOW_DATA names its Data folder if it is not
 ~/Games/wow-1.12.1/client/Data). Stopping the panel (Ctrl-C) leaves the server and its tests running. It answers this computer only, and refuses requests that other websites make through the browser.
 """
@@ -455,7 +455,7 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.panel.state())
         elif path == "/api/tests":
             self.reply(200, self.panel.search(parse_qs(query).get("q", [""])[0]))
-        elif re.fullmatch(r"/api/(characters(/(\d{1,9}|[A-Za-z]{2,12}))?|items(/\d{1,9})?)", path):
+        elif re.fullmatch(r"/api/(characters(/(\d{1,9}|[A-Za-z]{2,12}))?|items/\d{1,9})", path):
             self.look_up(path.split("/")[2:], parse_qs(query))
         else:
             self.reply(404, {"error": "Not found."})
@@ -471,13 +471,13 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200, found, "application/octet-stream", "private, max-age=86400")
 
     def look_up(self, path, query):
-        """/api/characters and /api/items search; with a number (or a character's name) after it, one of them."""
+        """/api/characters searches; with a number or a name after it, that one. /api/items/<number> is the tooltip of one."""
         words, who = (query.get(key, [""])[0][:100] for key in ("q", "who"))
         try:
             if len(path) == 2:
                 found = (self.data.character if path[0] == "characters" else self.data.item)(path[1])
             else:
-                found = self.data.characters(words, who) if path[0] == "characters" else self.data.items(words)
+                found = self.data.characters(words, who)
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
             return self.reply(500, {"error": str(e)})
         self.reply(200, found) if found else self.reply(404, {"error": "There is no such %s any more." % path[0][:-1]})
@@ -508,7 +508,7 @@ class Handler(BaseHTTPRequestHandler):
 
 
 def main():
-    parser = argparse.ArgumentParser(description="A local web page for the server, the bot tests, characters and items.")
+    parser = argparse.ArgumentParser(description="A local web page for the server, the bot tests and characters.")
     parser.add_argument("--port", type=int, default=8090)
     parser.add_argument("--open", action="store_true", help="open the page in the browser")
     args = parser.parse_args()

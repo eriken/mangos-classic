@@ -125,7 +125,6 @@ a.pick b { font-weight: 600; }
 .slot .label { min-width: 0; font-size: 13px; line-height: 1.25; }
 .slot .label b { font-weight: 600; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; }
 .slot .label small { font-size: 12px; color: var(--dim); }
-.slot:hover b { text-decoration: underline; }
 .icon { flex: none; width: 46px; height: 46px; border: 2px solid currentColor; border-radius: 6px; background: #1c1a17; position: relative; display: block; overflow: hidden; }
 .icon canvas { position: absolute; inset: -6%; width: 112%; height: 112%; }
 .icon.empty { border-color: #3c3831; padding: 0; opacity: .7; }
@@ -138,9 +137,6 @@ a.pick b { font-weight: 600; }
 }
 @container (max-width: 520px) { .slots.hands .label { display: none; } }
 .pack { display: flex; flex-wrap: wrap; gap: 5px; }
-.pack a { display: block; }
-.pick.with-icon { display: flex; gap: 10px; align-items: center; }
-.heading { display: flex; gap: 14px; align-items: center; margin-bottom: 8px; }
 .sheet td .up { color: var(--good); font-size: 13px; }
 #tip { position: fixed; z-index: 5; width: max-content; max-width: 320px; pointer-events: none; color-scheme: dark; color: var(--text); background: #14171cf5; border: 1px solid #555b66;
   border-radius: 6px; padding: 10px 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 24px rgb(0 0 0 / .4); }
@@ -152,7 +148,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
 </head>
 <body>
 <header><div class="wrap">
-  <nav><a href="#tests">Tests</a><a href="#characters">Characters</a><a href="#items">Items</a></nav>
+  <nav><a href="#tests">Tests</a><a href="#characters">Characters</a></nav>
   <div class="status"><h1><span class="dot" id="dot"></span><span id="status">Connecting…</span></h1></div>
   <button id="start" class="main" hidden>Start server</button>
   <button id="restart" hidden>Restart</button>
@@ -189,14 +185,6 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
       <div class="list results" id="characters-list"></div>
     </section>
     <section id="characters-sheet"></section>
-  </main>
-  <main id="page-items" class="browse" hidden>
-    <section>
-      <div class="search"><input type="search" id="items-query" placeholder="Search by name or item number" aria-label="Search items"></div>
-      <p class="sub" id="items-found" style="margin:0 0 8px"></p>
-      <div class="list results" id="items-list"></div>
-    </section>
-    <section id="items-sheet"></section>
   </main>
 </div>
 <div id="tip" role="tooltip" hidden></div>
@@ -396,7 +384,7 @@ $("stop").onclick = () => ask("stop");
 $("restart").onclick = () => ask("restart");
 $("cancel-all").onclick = () => cancel("*");
 
-// ---- characters and items ----
+// ---- characters ----
 
 const money = c => c ? [[Math.floor(c / 10000), "g"], [Math.floor(c / 100) % 100, "s"], [c % 100, "c"]].filter(([n]) => n).map(([n, u]) => n.toLocaleString("en") + u).join(" ") : "no money";
 const played = s => s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.floor(s / 60)}m`;
@@ -408,12 +396,6 @@ const kinds = {
     none: "No character matches.", hint: "Choose a character to see its gear, bags, skills and reputation.",
     row: c => [el("b", {}, c.name), el("div", { className: "sub" }, `Level ${c.level} ${c.race} ${c.class}${c.bot ? "" : ", player"}${c.online ? ", online" : ""}`)],
     sheet: characterSheet,
-  },
-  items: {
-    path: () => "/api/items?q=",
-    none: "No item matches.", hint: "Choose an item to see its details.",
-    row: i => [icon(i, "small"), el("div", {}, el("b", { className: i.quality }, i.name), el("div", { className: "sub" }, [i.slot, `item level ${i.level}`, i.required && `requires ${i.required}`].filter(Boolean).join(", ")))],
-    sheet: itemSheet,
   },
 };
 
@@ -466,7 +448,7 @@ function plate(c) {
   for (const [side, slots] of Object.entries(SIDES)) dolls.append(el("div", { className: "slots " + side }, ...slots.map(([place, empty]) => {
     const i = c.worn.find(w => w.place === place);
     if (!i) return el("div", { className: "slot" }, picture(el("span", { className: "icon empty" }), `Interface\\PaperDoll\\UI-PaperDoll-Slot-${empty}.blp`));
-    return tip(el("a", { className: "slot", href: "#items/" + i.id }, icon(i), el("span", { className: "label" }, el("b", { className: i.quality }, i.name),
+    return tip(el("div", { className: "slot", tabIndex: 0 }, icon(i), el("span", { className: "label" }, el("b", { className: i.quality }, i.name),
       el("small", {}, [i.slot, i.level].join(" ")))), i);
   })));
   dolls.append(el("div", { className: "stage" }, canvas));
@@ -499,7 +481,7 @@ function characterSheet(c) {
   sheet.append(stats, el("p", { className: "sub" }, "Attributes and armor are by level and gear, without talents and buffs."));
   for (const [title, items] of [["Bags", c.bags], ["Bank", c.bank]])
     if (items.length) sheet.append(el("h3", {}, title), el("div", { className: "pack" }, ...items.map(i => {
-      const a = tip(el("a", { href: "#items/" + i.id }, icon(i, "small")), i);
+      const a = tip(el("div", { tabIndex: 0, role: "img" }, icon(i, "small")), i);
       a.setAttribute("aria-label", i.name + (i.count > 1 ? ` × ${i.count}` : ""));
       return a;
     })));
@@ -510,14 +492,7 @@ function characterSheet(c) {
   return sheet;
 }
 
-function itemSheet(i) {
-  return el("div", { className: "sheet" }, el("div", { className: "heading" }, icon(i), el("div", {}, el("h2", { className: i.quality }, i.name),
-    el("p", { className: "sub", style: "margin:0" }, `Item level ${i.level}, item ${i.id}`))), ...i.lines.map(l => el("p", {}, l)),
-    ...i.effects.map(e => el("p", { className: "effect" }, e)), i.quote && el("p", { className: "dim" }, `“${i.quote}”`),
-    el("p", { className: "sub" }, i.price ? "Sells for " + money(i.price) : "Can’t be sold to a vendor"));
-}
-
-const turn = { characters: 0, items: 0 };
+const turn = { characters: 0 };
 async function browse(kind) {
   const mine = ++turn[kind], k = kinds[kind], query = $(kind + "-query").value;
   try {
@@ -525,19 +500,19 @@ async function browse(kind) {
     if (mine !== turn[kind]) return;
     $(kind + "-found").textContent = !r.found ? k.none : r.found > r[kind].length ? `${r.found.toLocaleString("en")} found; the first ${r[kind].length} are shown.` : `${r.found} found`;
     $(kind + "-list").hidden = !r.found;
-    $(kind + "-list").replaceChildren(...r[kind].map(x => el("a", { className: "pick" + (kind === "items" ? " with-icon" : ""), href: `#${kind}/${x.id}` }, ...k.row(x))));
+    $(kind + "-list").replaceChildren(...r[kind].map(x => el("a", { className: "pick", href: `#${kind}/${x.id}` }, ...k.row(x))));
     mark();
   } catch (e) { $(kind + "-found").textContent = e.message; }
 }
 function mark() {
   for (const a of document.querySelectorAll("a.pick")) a.toggleAttribute("aria-current", a.hash === current);
 }
-let looked = 0, current = "";  // current: the link to the opened character or item
+let looked = 0, current = "";  // current: the link to the opened character
 async function route() {
   const [page, id] = location.hash.slice(1).split("/"), kind = kinds[page] ? page : "tests", mine = ++looked;
   hideTip();
   leaveModel();
-  for (const name of ["tests", "characters", "items"]) $("page-" + name).hidden = name !== kind;
+  for (const name of ["tests", "characters"]) $("page-" + name).hidden = name !== kind;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + kind ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   if (kind === "tests") return;
   if (!turn[kind]) browse(kind);

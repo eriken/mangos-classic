@@ -1,4 +1,4 @@
-"""Characters and items for panel.py, read from the databases and the client's files. Reads only.
+"""Characters and their gear for panel.py, read from the databases and the client's files. Reads only.
 
 The server keeps an online character in memory and saves it now and then, so the database can be some
 minutes behind the game.
@@ -284,19 +284,6 @@ class Data:
         return sorted(out, key=lambda f: (-f["total"], f["name"]))
 
     # ---- items ----
-
-    def items(self, query):
-        where = matches("name", query)
-        if query.strip().isdigit():
-            where = "(%s) OR entry = %d" % (where, int(query))
-        rows = self.query(
-            "SELECT entry, name, Quality, ItemLevel, RequiredLevel, InventoryType, displayid, COUNT(*) OVER () AS found"
-            " FROM classicmangos.item_template WHERE %s"
-            " ORDER BY LOWER(CONVERT(name USING utf8mb4)) = LOWER(%s) DESC, ItemLevel DESC, name, entry LIMIT %d"
-            % (where, text(query.strip()), LIMIT))
-        return {"found": int(rows[0]["found"]) if rows else 0, "items": [
-            {"id": int(r["entry"]), "name": r["name"], "quality": QUALITIES[int(r["Quality"])], "level": int(r["ItemLevel"]),
-             "required": int(r["RequiredLevel"]), "slot": WORN_AS.get(int(r["InventoryType"]), ""), "icon": self.looks.icon(int(r["displayid"]))} for r in rows]}
 
     def item(self, entry):
         entry = int(entry)

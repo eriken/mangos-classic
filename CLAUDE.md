@@ -43,7 +43,7 @@ singleplayer/db.sh update                         # after upstream SQL changes; 
 WOW_DATA=/path/to/WoW/Data singleplayer/extract.sh [--force]   # dbc, maps, vmaps, mmaps (6 min)
 singleplayer/server.sh start|stop|restart|status  # realmd + mangosd in the background, and the panel
 singleplayer/server.sh panel                      # start or restart only the panel
-singleplayer/panel.py [--port <n>] [--open]       # web page: server, bot tests, characters, items (port 8090)
+singleplayer/panel.py [--port <n>] [--open]       # web page: server, bot tests, characters (port 8090)
 ```
 
 Bot tests (see "Bot tests" below):
@@ -93,7 +93,7 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   action of the client, and sends the target's group as the spectator's own raid. The character is saved where
   it stood before. Its screen is the 1.12 addon `singleplayer/addons/Spectator`, which the panel copies into the
   watcher's benilla at each start. Click a member, or press 1 to 5, to follow that one.
-  Its Characters and Items pages only read: gear, bags, talents, skills and reputation from the databases
+  Its Characters page only reads: gear, bags, talents, skills and reputation from the databases
   (an online character as last saved), names and spell texts from the dbc files. The core does not store
   character stats (`character_stats` is empty), so they are not shown. A running test's party links to
   its bots' sheets; the framework deletes them when the test ends.
