@@ -2187,7 +2187,7 @@ SpellEntry const* Creature::ReachWithSpellCure(Unit* pVictim)
 bool Creature::IsVisibleInGridForPlayer(Player* pl) const
 {
     // gamemaster in GM mode see all, including ghosts
-    if (pl->IsGameMaster())
+    if (pl->TakesNoPart())
         return true;
 
     if (IsInvisible())
@@ -2461,7 +2461,7 @@ void Creature::SetInCombatWithZone(bool checkAttackability)
     {
         if (Player* pPlayer = i.getSource())
         {
-            if (pPlayer->IsGameMaster())
+            if (pPlayer->TakesNoPart())
                 continue;
 
             if (pPlayer->IsAlive())

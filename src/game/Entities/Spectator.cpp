@@ -16,10 +16,13 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
-// Spectating: the player watches another one through its camera, whatever map or dungeon copy that one is on.
-// The spectator is an invisible game master underneath, which already keeps it from being seen, attacked or counted,
-// and is sent the group of the watched player as if it were its own raid, so a client can show frames for it.
+// Spectating: whoever logs in on the account SPECTATOR watches other players through their camera, whatever map or
+// dungeon copy they are on. The account has no characters and no rights. The client needs a body in the world, so the
+// server makes one up, in memory only: it is never seen, attacked, counted or saved, and can do nothing. It is sent the
+// group of the watched player as if it were its own raid, so a client can show frames for it.
 
+#include "Accounts/AccountMgr.h"
+#include "Anticheat/Anticheat.hpp"
 #include "Entities/Player.h"
 #include "Chat/Chat.h"
 #include "Globals/ObjectAccessor.h"
@@ -27,7 +30,17 @@
 #include "Groups/Group.h"
 #include "Maps/MapManager.h"
 #include "Server/WorldSession.h"
+#include "Social/SocialMgr.h"
+#include "World/World.h"
+#ifdef ENABLE_PLAYERBOTS
+#include "playerbot/playerbot.h"
+#include "playerbot/RandomPlayerbotMgr.h"
+#endif
 
+static const char* const SPECTATOR_ACCOUNT = "SPECTATOR";     // also the password: a local server, and an account without rights
+static const char* const SPECTATOR_NAME = "Spectator";
+static const uint8 SPECTATOR_RACE = RACE_HUMAN;              // of no meaning, but the client wants one
+static const uint8 SPECTATOR_CLASS = CLASS_WARRIOR;
 static const uint32 SPECTATE_UPDATE_INTERVAL = 250;
 static const uint32 SPECTATE_STATS_INTERVAL = 1000;
 static const uint32 SPECTATE_REPEAT_INTERVAL = 5000;        // for a client that has reloaded its interface
@@ -35,22 +48,107 @@ static const uint32 SPECTATE_LOST_TIME = 15000;
 static const uint32 SPECTATE_DISPLAY_ID = 11686;            // an invisible model
 static const float SPECTATE_BODY_DISTANCE = 100.0f;         // the client loads the world around the body, not the camera
 
-void Player::StartSpectating(Player* target)
+void CreateSpectatorAccount()
 {
-    if (!m_spectating)
+    if (!sAccountMgr.GetId(SPECTATOR_ACCOUNT) && sAccountMgr.CreateAccount(SPECTATOR_ACCOUNT, SPECTATOR_ACCOUNT) == AOR_OK)
+        sLog.outString("Created the account %s, which watches other players.", SPECTATOR_ACCOUNT);
+}
+
+bool WorldSession::IsSpectator() const
+{
+    return m_accountName == SPECTATOR_ACCOUNT;
+}
+
+// the list of characters of a spectator: its body, which is not in the database
+void WorldSession::SendSpectatorEnum()
+{
+    PlayerInfo const* info = sObjectMgr.GetPlayerInfo(SPECTATOR_RACE, SPECTATOR_CLASS);
+
+    WorldPacket data(SMSG_CHAR_ENUM, 200);
+    data << uint8(info ? 1 : 0);
+    if (info)
     {
-        m_spectating = std::make_unique<Spectating>();
-        m_spectating->extraFlags = m_ExtraFlags;
+        data << SPECTATOR_GUID;
+        data << SPECTATOR_NAME;
+        data << SPECTATOR_RACE << SPECTATOR_CLASS << uint8(GENDER_MALE);
+        data << uint8(0) << uint8(0) << uint8(0) << uint8(0) << uint8(0);   // skin, face, hair style, hair color, facial hair
+        data << uint8(1);                                   // level
+        data << uint32(info->areaId) << uint32(info->mapId);
+        data << info->positionX << info->positionY << info->positionZ;
+        data << uint32(0) << uint32(0) << uint8(0);         // guild, flags, first login
+        data << uint32(0) << uint32(0) << uint32(0);        // pet
+        for (uint8 slot = 0; slot < INVENTORY_SLOT_BAG_START + 1; ++slot)
+            data << uint32(0) << uint8(0);
+    }
+    m_anticheat->SendCharEnum(std::move(data));
+}
 
-        if (GetMap()->IsDungeon() || GetMap()->IsBattleGround())
-            GetHomebindLocation(m_spectating->home.coord_x, m_spectating->home.coord_y, m_spectating->home.coord_z, m_spectating->home.mapid);
-        else
-            GetPosition(m_spectating->home);
+void WorldSession::HandleSpectatorLogin()
+{
+    Player* spectator = new Player(this);
+    m_playerLoading = true;
+    if (!spectator->CreateSpectator())
+    {
+        delete spectator;
+        m_playerLoading = false;
 
-        SetGMVisible(false);
-        SetDisplayId(SPECTATE_DISPLAY_ID);                  // the spectator itself would still see its body
+        WorldPacket data(SMSG_CHARACTER_LOGIN_FAILED, 1);
+        data << uint8(CHAR_LOGIN_FAILED);
+        SendPacket(data, true);
+        return;
     }
 
+    SetPlayer(spectator, SPECTATOR_GUID);
+    m_initialZoneUpdated = false;
+    SetOnline();
+    m_currentPlayerLevel = spectator->GetLevel();
+    spectator->GetMotionMaster()->Initialize();
+
+    WorldPacket data(SMSG_LOGIN_VERIFY_WORLD, 20);
+    data << spectator->GetMapId();
+    data << spectator->GetPositionX() << spectator->GetPositionY() << spectator->GetPositionZ() << spectator->GetOrientation();
+    SendPacket(data);
+
+    SendAccountDataTimes();
+    SendExpectedSpamRecords();
+    SendOfflineNameQueryResponses();
+
+    spectator->SendInitialPacketsBeforeAddToMap();
+    spectator->GetMap()->Add(spectator);
+    sObjectAccessor.AddObject(spectator);
+    spectator->SendInitialPacketsAfterAddToMap(false);
+    spectator->SetInGameTime(WorldTimer::getMSTime());
+    m_playerLoading = false;
+
+#ifdef ENABLE_PLAYERBOTS
+    // bots behave in full where somebody looks on
+    spectator->CreatePlayerbotMgr();
+    sRandomPlayerbotMgr.OnPlayerLogin(spectator);
+#endif
+}
+
+bool Player::CreateSpectator()
+{
+    if (!Create(SPECTATOR_GUID.GetCounter(), SPECTATOR_NAME, SPECTATOR_RACE, SPECTATOR_CLASS, GENDER_MALE, 0, 0, 0, 0, 0, 0))
+        return false;
+
+    m_spectating = std::make_unique<Spectating>();
+    GetPosition(m_spectating->home);
+    SetHomebindToLocation(m_spectating->home, 0);
+    m_reputationMgr.LoadFromDB(nullptr);
+    m_social = sSocialMgr.LoadFromDB(nullptr, GetObjectGuid());
+    setCinematic(1);
+
+    SetVisibility(VISIBILITY_OFF);
+    SetImmuneToNPC(true);
+    SetImmuneToPlayer(true);
+    SetDisplayId(SPECTATE_DISPLAY_ID);                      // it would still see its own body
+    FreezeMirrorTimers(true);
+    return true;
+}
+
+void Player::Spectate(Player* target)
+{
     m_spectating->target = target->GetObjectGuid();
     m_spectating->viewed.Clear();
     m_spectating->roster.clear();
@@ -58,34 +156,23 @@ void Player::StartSpectating(Player* target)
     m_spectating->timer = SPECTATE_UPDATE_INTERVAL;
 }
 
-void Player::StopSpectating()
+void Player::LoseSpectated()
 {
-    if (!m_spectating)
-        return;
+    m_spectating->target.Clear();
+    m_spectating->viewed.Clear();
+    m_spectating->roster.clear();
+    ChatHandler(this).SendSysMessage("The spectated character has left the game.");
 
-    std::unique_ptr<Spectating> const ended = std::move(m_spectating);
-
-    if (IsInWorld())
-        GetCamera().ResetView();
-
+    GetCamera().ResetView();
+    SetGuidValue(PLAYER_FARSIGHT, ObjectGuid());
     if (InBattleGround())
         SetBattleGroundId(0, BATTLEGROUND_TYPE_NONE);
-    // away before it can be seen and attacked again
-    TeleportTo(ended->home);
-
-    if (!(ended->extraFlags & PLAYER_EXTRA_GM_INVISIBLE))
-        SetGMVisible(true);
-    if (!(ended->extraFlags & PLAYER_EXTRA_GM_ON))
-        SetGameMaster(false);
-    m_ExtraFlags = ended->extraFlags;
-    DeMorph();
+    TeleportTo(m_spectating->home);                         // it would keep a dungeon copy open
 
     // an empty list, as at leaving a group
     WorldPacket data(SMSG_GROUP_LIST, 24);
     data << uint64(0) << uint64(0) << uint64(0);
     GetSession()->SendPacket(data);
-    if (Group* group = GetGroup())
-        group->SendUpdateTo(this);
 }
 
 DungeonPersistentState* Player::GetSpectatedInstanceSave(uint32 mapid) const
@@ -104,7 +191,7 @@ bool Player::IsSpectatingOtherCopyOf(uint32 mapid) const
 
 void Player::UpdateSpectating(uint32 diff)
 {
-    if (!m_spectating)
+    if (!m_spectating || !m_spectating->target)
         return;
 
     m_spectating->timer += diff;
@@ -121,10 +208,7 @@ void Player::UpdateSpectating(uint32 diff)
     {
         m_spectating->lost += elapsed;
         if (m_spectating->lost >= SPECTATE_LOST_TIME)
-        {
-            ChatHandler(this).SendSysMessage("The spectated character has left the game.");
-            StopSpectating();
-        }
+            LoseSpectated();
         return;
     }
     m_spectating->lost = 0;

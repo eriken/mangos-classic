@@ -966,10 +966,11 @@ class Player : public Unit
         void SetGameMaster(bool on);
         bool isGMChat() const;
         void SetGMChat(bool on) { if (on) m_ExtraFlags |= PLAYER_EXTRA_GM_CHAT; else m_ExtraFlags &= ~PLAYER_EXTRA_GM_CHAT; }
-        // Watching another player through its camera (Spectator.cpp)
+        // The body of a spectator, who watches other players through their camera (Spectator.cpp)
+        bool CreateSpectator();
         bool IsSpectating() const { return m_spectating != nullptr; }
-        void StartSpectating(Player* target);
-        void StopSpectating();
+        bool TakesNoPart() const { return IsGameMaster() || IsSpectating(); }   // cannot be fought, counted or held back
+        void Spectate(Player* target);
         void UpdateSpectating(uint32 diff);
         DungeonPersistentState* GetSpectatedInstanceSave(uint32 mapid) const;
         bool IsSpectatingOtherCopyOf(uint32 mapid) const;
@@ -2414,8 +2415,7 @@ class Player : public Unit
         {
             ObjectGuid target;
             ObjectGuid viewed;                              // whom the client was last told to look through
-            WorldLocation home;                             // where the player stood before, and is saved
-            uint32 extraFlags = 0;                          // as they were before
+            WorldLocation home;                             // where it waits with nobody to watch
             uint32 mapId = 0;                               // the map of the target at the last teleport
             uint32 instanceId = 0;
             uint32 timer = 0;
@@ -2426,6 +2426,7 @@ class Player : public Unit
         };
         std::unique_ptr<Spectating> m_spectating;
         void SendSpectatedGroup(Player* target, uint32 diff);
+        void LoseSpectated();
         bool m_flyMode;                                     // set by SetCanFly, given back when the client loses it
         ObjectGuid m_curSelectionGuid;
 

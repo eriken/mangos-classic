@@ -69,7 +69,7 @@ void OutdoorPvPSI::HandlePlayerLeaveZone(Player* player, bool isMainZone)
 // Handle case when player returns a silithyst
 bool OutdoorPvPSI::HandleAreaTrigger(Player* player, uint32 triggerId)
 {
-    if (player->IsGameMaster() || player->IsDead())
+    if (player->TakesNoPart() || player->IsDead())
         return false;
 
     switch (triggerId)

@@ -843,6 +843,8 @@ void World::LoadConfigSettings(bool reload)
     sLog.outString();
 }
 
+void CreateSpectatorAccount();                              // Spectator.cpp
+
 /// Initialize the World
 void World::SetInitialWorldSettings()
 {
@@ -1308,6 +1310,8 @@ void World::SetInitialWorldSettings()
 
     sLog.outString("Loading GM tickets...");
     sTicketMgr.LoadGMTickets();
+
+    CreateSpectatorAccount();
 
     ///- Load and initialize EventAI Scripts
     sLog.outString("Loading CreatureEventAI Summons...");

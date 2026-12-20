@@ -36,7 +36,8 @@ SERVER = os.path.join(ROOT, "server")
 LOG = os.path.join(SERVER, "logs", "mangosd-stdout.log")
 CATALOG = os.path.join(SERVER, "logs", "bottest", "tests.txt")
 BENILLA = os.path.join(ROOT, "benilla", "target", "release", "benilla")
-WATCHER = "Watcher"  # the game master character that watches tests
+SPECTATOR = "SPECTATOR"  # the account that watches, made by the server; its password is the same
+NO_SPECTATOR = "The spectator is not in the game"
 MAX_MATCHES = 200
 MAX_TIMES = 20
 MAX_EVENTS = 200  # kept per attempt
@@ -334,18 +335,18 @@ class Panel:
         if not re.fullmatch(r"[A-Za-z]{2,12}", name):
             raise ValueError(name)
         with self.watch_lock:
-            _, reply = ra("spectate %s %s" % (name, WATCHER))
-            if " spectates " not in reply and WATCHER + " is not in the game" not in reply:
+            _, reply = ra("spectate " + name)
+            if " watches " not in reply and NO_SPECTATOR not in reply:
                 return False, reply.replace("Player not found!", name + " is not in the game.")
-            if self.is_watching() and " spectates " in reply:
+            if self.is_watching() and " watches " in reply:
                 return True, "Switching the open benilla to %s." % name
             if not os.path.exists(BENILLA):
                 return False, "benilla is not built yet: run cargo build --release -p benilla in its folder."
             self.stop_watching()
             home = os.path.join(SERVER, "watch")
             shutil.copytree(os.path.join(HERE, "addons"), os.path.join(home, "AddOns"), dirs_exist_ok=True)
-            env = dict(os.environ, WOW_DATA=FOLDER, WOW_CHAR=WATCHER, WOW_USER=os.environ.get("RA_USER", "ADMINISTRATOR"),
-                       WOW_PASS=os.environ.get("RA_PASS", "ADMINISTRATOR"), BENILLA_HOME=home,
+            env = dict(os.environ, WOW_DATA=FOLDER, WOW_CHAR="Spectator", WOW_USER=SPECTATOR, WOW_PASS=SPECTATOR,
+                       BENILLA_HOME=home,
                        WOW_UNATTENDED="1",  # picks the realm by itself, and reconnects
                        WOW_BG="0",  # but somebody looks at it: opens in front, and other windows can cover it
                        WOW_WIN="1280x800")
@@ -358,7 +359,7 @@ class Panel:
         return True, "Opening benilla to spectate %s." % name
 
     def spectate_from_start(self, benilla, name):
-        """Point a benilla that is still starting at the character, as soon as the watcher is in the game.
+        """Point a benilla that is still starting at the character, as soon as the spectator is in the game.
         benilla could send the command itself (WOW_PROBE_CHAT), but then keeps its window above all others."""
         until = time.time() + 90
         while time.time() < until:
@@ -366,7 +367,7 @@ class Panel:
             with self.watch_lock:
                 if self.watching is not benilla or benilla.poll() is not None:
                     return
-                if WATCHER + " is not in the game" not in ra("spectate %s %s" % (name, WATCHER))[1]:
+                if NO_SPECTATOR not in ra("spectate " + name)[1]:
                     return
 
     def is_watching(self):

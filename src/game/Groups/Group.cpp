@@ -1462,7 +1462,7 @@ void Group::UnbindInstance(uint32 mapid, bool unload)
 
 void Group::_homebindIfInstance(Player* player) const
 {
-    if (player && !player->IsGameMaster())
+    if (player && !player->TakesNoPart())
     {
         Map* map = player->GetMap();
         if (map->IsDungeon())

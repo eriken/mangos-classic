@@ -193,6 +193,8 @@ class ObjectGuid
 
 // Some Shared defines
 typedef std::set<ObjectGuid> GuidSet;
+
+static const ObjectGuid SPECTATOR_GUID(HIGHGUID_PLAYER, uint32(0xFFFFFFFE));  // the body of a spectator, no character
 typedef std::list<ObjectGuid> GuidList;
 typedef std::vector<ObjectGuid> GuidVector;
 

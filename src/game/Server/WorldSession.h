@@ -447,6 +447,11 @@ class WorldSession
         void HandlePlayerLogin(LoginQueryHolder* holder);
         void HandlePlayerReconnect();
 
+        // The account SPECTATOR, which watches others and has no characters (Spectator.cpp)
+        bool IsSpectator() const;
+        void SendSpectatorEnum();
+        void HandleSpectatorLogin();
+
         // played time
         void HandlePlayedTime(WorldPacket& recvPacket);
 

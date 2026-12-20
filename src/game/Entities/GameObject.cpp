@@ -1093,7 +1093,7 @@ bool GameObject::isVisibleForInState(Player const* u, WorldObject const* viewPoi
         return false;
 
     // quick check visibility false cases for non-GM-mode
-    if (!u->IsGameMaster())
+    if (!u->TakesNoPart())
     {
         // despawned and then not visible for non-GM in GM-mode
         if (!IsSpawned())

@@ -455,7 +455,7 @@ void ThreatManager::addThreat(Unit* victim, float threat, bool crit, SpellSchool
         return;
 
     // not to GM
-    if (!victim || (victim->GetTypeId() == TYPEID_PLAYER && static_cast<Player*>(victim)->IsGameMaster()))
+    if (!victim || (victim->GetTypeId() == TYPEID_PLAYER && static_cast<Player*>(victim)->TakesNoPart()))
         return;
 
     // not to dead and not for dead
@@ -484,7 +484,7 @@ void ThreatManager::addThreatDirectly(Unit* victim, float threat, bool noNew)
         Unit* victim_owner = victim->GetMaster();
         if (victim_owner && victim_owner->IsAlive() && victim_owner->CanJoinInAttacking(getOwner()) && !victim_owner->hasUnitState(UNIT_STAT_FEIGN_DEATH))
             addThreat(victim_owner, 0.0f); // create a threat to the owner of a pet, if the pet attacks
-        if (owner->IsOfflineTarget(victim) || victim->IsPlayer() && static_cast<Player*>(victim)->IsGameMaster())
+        if (owner->IsOfflineTarget(victim) || victim->IsPlayer() && static_cast<Player*>(victim)->TakesNoPart())
             hostileReference->setOnlineOfflineState(false); // GM is always offline
     }
 }

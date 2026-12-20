@@ -863,8 +863,8 @@ void Map::Update(const uint32& t_diff)
                     if (plr->isAFK())
                         continue;
 
-                    // Ignore gm players
-                    if (!plr->isGMVisible())
+                    // Ignore gm players and spectators
+                    if (!plr->isGMVisible() || plr->IsSpectating())
                         continue;
 
                     // Register an active zone when a real player is on the zone
@@ -1670,7 +1670,7 @@ uint32 Map::GetPlayersCountExceptGMs() const
 {
     uint32 count = 0;
     for (const auto& itr : m_mapRefManager)
-        if (!itr.getSource()->IsGameMaster())
+        if (!itr.getSource()->TakesNoPart())
             ++count;
     return count;
 }
@@ -2137,7 +2137,7 @@ void DungeonMap::PermBindAllPlayers(Player* player)
         for (auto& itr : m_mapRefManager)
         {
             Player* plr = itr.getSource();
-            if (plr->GetGroup() && !plr->IsGameMaster())
+            if (plr->GetGroup() && !plr->TakesNoPart())
             {
                 group = plr->GetGroup();
                 break;

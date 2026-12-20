@@ -993,7 +993,7 @@ Item* Player::StoreNewItemInInventorySlot(uint32 itemEntry, uint32 amount)
 
 uint32 Player::EnvironmentalDamage(EnvironmentalDamageType type, uint32 damage)
 {
-    if (!IsAlive() || IsGameMaster())
+    if (!IsAlive() || TakesNoPart())
         return 0;
 
     // Absorb, resist some environmental damage type
@@ -6321,7 +6321,7 @@ void Player::CheckAreaExploreAndOutdoor()
             }
         }
     }
-    else if (sWorld.getConfig(CONFIG_BOOL_VMAP_INDOOR_CHECK) && !IsGameMaster())
+    else if (sWorld.getConfig(CONFIG_BOOL_VMAP_INDOOR_CHECK) && !TakesNoPart())
         RemoveAurasWithAttribute(SPELL_ATTR_ONLY_OUTDOORS);
 
     if (areaFlag == 0xffff)
@@ -6936,7 +6936,7 @@ void Player::UpdateArea(uint32 newArea)
     // so apply them accordingly
     if (area && (area->flags & AREA_FLAG_ARENA))
     {
-        if (!IsGameMaster())
+        if (!TakesNoPart())
             SetPvPFreeForAll(true);
     }
     else
@@ -6958,7 +6958,7 @@ bool Player::CanUseCapturePoint() const
            (IsPvP() || sWorld.IsPvPRealm()) &&
            !HasMovementFlag(MOVEFLAG_LEVITATING) &&
            !IsTaxiFlying() &&
-           !IsGameMaster();
+           !TakesNoPart();
 }
 
 void Player::UpdateZone(uint32 newZone, uint32 newArea, bool force)
@@ -15683,6 +15683,9 @@ bool Player::_LoadHomeBind(std::unique_ptr<QueryResult> queryResult)
 
 void Player::SaveToDB()
 {
+    if (IsSpectating())                                     // is no character
+        return;
+
     // we should assure this: ASSERT((m_nextSave != sWorld.getConfig(CONFIG_UINT32_INTERVAL_SAVE)));
     // delay auto save at any saves (manual, in code, or autosave)
     m_nextSave = sWorld.getConfig(CONFIG_UINT32_INTERVAL_SAVE);
@@ -15739,15 +15742,7 @@ void Player::SaveToDB()
     uberInsert.addUInt32(GetUInt32Value(PLAYER_BYTES_2));
     uberInsert.addUInt32(GetUInt32Value(PLAYER_FLAGS));
 
-    if (m_spectating)
-    {
-        uberInsert.addUInt32(m_spectating->home.mapid);
-        uberInsert.addFloat(finiteAlways(m_spectating->home.coord_x));
-        uberInsert.addFloat(finiteAlways(m_spectating->home.coord_y));
-        uberInsert.addFloat(finiteAlways(m_spectating->home.coord_z));
-        uberInsert.addFloat(finiteAlways(m_spectating->home.orientation));
-    }
-    else if (!IsBeingTeleported())
+    if (!IsBeingTeleported())
     {
         uberInsert.addUInt32(GetMapId());
         uberInsert.addFloat(finiteAlways(GetPositionX()));
@@ -15794,7 +15789,7 @@ void Player::SaveToDB()
     else
         uberInsert.addUInt32(0);
 
-    uberInsert.addUInt32(m_spectating ? m_spectating->extraFlags : m_ExtraFlags);
+    uberInsert.addUInt32(m_ExtraFlags);
 
     uberInsert.addUInt32(uint32(m_stableSlots));            // to prevent save uint8 as char
 
@@ -17822,7 +17817,7 @@ bool Player::BuyItemFromVendor(ObjectGuid vendorGuid, uint32 item, uint8 count, 
 void Player::UpdateHomebindTime(uint32 time)
 {
     // GMs never get homebind timer online
-    if (m_InstanceValid || IsGameMaster())
+    if (m_InstanceValid || TakesNoPart())
     {
         if (m_HomebindTimer)                                // instance valid, but timer not reset
         {
@@ -18247,7 +18242,7 @@ void Player::SendClientUpdate()
 bool Player::IsVisibleInGridForPlayer(Player* pl) const
 {
     // gamemaster in GM mode see all, including ghosts
-    if (pl->IsGameMaster() && GetSession()->GetSecurity() <= pl->GetSession()->GetSecurity())
+    if (pl->TakesNoPart() && GetSession()->GetSecurity() <= pl->GetSession()->GetSecurity())
         return true;
 
     // player see dead player/ghost from own group/raid
@@ -20031,7 +20026,7 @@ void Player::HandleFall(MovementInfo const& movementInfo)
 
     // Players with low fall distance, Feather Fall or physical immunity (charges used) are ignored
     // 14.57 can be calculated by resolving damageperc formula below to 0
-    if (z_diff >= 14.57f && !IsDead() && !IsGameMaster() && !HasMovementFlag(MOVEFLAG_ONTRANSPORT) &&
+    if (z_diff >= 14.57f && !IsDead() && !TakesNoPart() && !HasMovementFlag(MOVEFLAG_ONTRANSPORT) &&
             !HasAuraType(SPELL_AURA_HOVER) && !HasAuraType(SPELL_AURA_FEATHER_FALL) &&
             !IsImmuneToDamage(SPELL_SCHOOL_MASK_NORMAL))
     {
@@ -20424,7 +20419,7 @@ AreaLockStatus Player::GetAreaTriggerLockStatus(AreaTrigger const* at, uint32& m
         return AREA_LOCKSTATUS_UNKNOWN_ERROR;
 
     // Gamemaster can always enter
-    if (IsGameMaster())
+    if (TakesNoPart())
         return AREA_LOCKSTATUS_OK;
 
     // Level Requirements
@@ -20867,7 +20862,7 @@ void Player::RemoveSpellLockout(SpellSchoolMask spellSchoolMask, std::set<uint32
 // check if player can enter new instance
 bool Player::CanEnterNewInstance(uint32 instanceId)
 {
-    if (IsGameMaster())
+    if (TakesNoPart())
         return true;
 
     if (m_enteredInstances.find(instanceId) != m_enteredInstances.end())

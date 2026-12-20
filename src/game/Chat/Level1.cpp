@@ -2198,58 +2198,37 @@ bool ChatHandler::HandleSetViewCommand(char* /*args*/)
     return true;
 }
 
-// .spectate <name>|off [spectator]: watches a character and its group, or ends it. The console has to name the spectator.
+// .spectate <name>: what the spectator watches. For itself, and for an administrator or the console.
 bool ChatHandler::HandleSpectateCommand(char* args)
 {
-    bool const off = ExtractLiteralArg(&args, "off") != nullptr;
+    if (GetAccessLevel() < SEC_ADMINISTRATOR && !(m_session && m_session->IsSpectator()))
+    {
+        SendSysMessage(LANG_NO_CMD);
+        SetSentErrorMessage(true);
+        return false;
+    }
 
     Player* target = nullptr;
-    std::string targetName;
-    if (!off && !ExtractPlayerTarget(&args, &target, nullptr, &targetName))
+    if (!ExtractPlayerTarget(&args, &target))
         return false;
 
-    Player* spectator = m_session ? m_session->GetPlayer() : nullptr;
-    std::string spectatorName;
-    if ((*args || !m_session) && !ExtractPlayerTarget(&args, &spectator, nullptr, &spectatorName))
-        return false;
-
-    // a player that lost its connection stays in the world for a while, and bots never had one
-    if (spectator && !spectator->isRealPlayer())
+    Player* spectator = ObjectAccessor::FindPlayer(SPECTATOR_GUID, false);
+    if (!spectator || !spectator->GetSession()->HasClient())
     {
-        spectatorName = spectator->GetName();
-        spectator = nullptr;
-    }
-
-    if ((!off && !target) || !spectator)
-    {
-        PSendSysMessage("%s is not in the game.", (!off && !target ? targetName : spectatorName).c_str());
+        SendSysMessage("The spectator is not in the game.");
         SetSentErrorMessage(true);
         return false;
     }
 
-    if (spectator == target)
+    if (!target || target->IsSpectating())
     {
-        SendSysMessage("Nobody can spectate themselves.");
+        SendSysMessage(LANG_PLAYER_NOT_FOUND);
         SetSentErrorMessage(true);
         return false;
     }
 
-    if (off)
-    {
-        spectator->StopSpectating();
-        return true;
-    }
-
-    // its group would be mixed up with the one it watches
-    if (spectator->GetGroup() || !spectator->IsInWorld() || spectator->IsTaxiFlying())
-    {
-        SendSysMessage("A spectator must be in the world, on the ground and in no group.");
-        SetSentErrorMessage(true);
-        return false;
-    }
-
-    spectator->StartSpectating(target);
-    PSendSysMessage("%s spectates %s.", spectator->GetName(), target->GetName());
+    spectator->Spectate(target);
+    PSendSysMessage("The spectator watches %s.", target->GetName());
     return true;
 }
 

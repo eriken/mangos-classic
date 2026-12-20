@@ -290,6 +290,12 @@ void WorldSession::HandleCharEnum(QueryResult* result)
 
 void WorldSession::HandleCharEnumOpcode(WorldPacket& /*recv_data*/)
 {
+    if (IsSpectator())
+    {
+        SendSpectatorEnum();
+        return;
+    }
+
     /// get all the data necessary for loading all characters (along with their pets) on the account
     CharacterDatabase.AsyncPQuery(&chrHandler, &CharacterHandler::HandleCharEnumCallback, GetAccountId(),
                                   //           0               1                2                3                 4                  5                       6                        7
@@ -320,6 +326,13 @@ void WorldSession::HandleCharCreateOpcode(WorldPacket& recv_data)
     recv_data >> hairStyle >> hairColor >> facialHair >> outfitId;
 
     WorldPacket data(SMSG_CHAR_CREATE, 1);                  // returned with diff.values in all cases
+
+    if (IsSpectator())
+    {
+        data << (uint8)CHAR_CREATE_DISABLED;
+        SendPacket(data, true);
+        return;
+    }
 
     if (GetSecurity() == SEC_PLAYER)
     {
@@ -630,6 +643,12 @@ void WorldSession::HandlePlayerLoginOpcode(WorldPacket& recv_data)
             loot->Release(_player);
 
         HandlePlayerReconnect();
+        return;
+    }
+
+    if (IsSpectator())
+    {
+        HandleSpectatorLogin();
         return;
     }
 

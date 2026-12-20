@@ -7053,7 +7053,7 @@ bool Spell::CheckTarget(Unit* target, SpellEffectIndex eff, bool targetB, bool n
             if (static_cast<Player*>(target)->GetVisibility() == VISIBILITY_OFF)
                 return false;
 
-            if (static_cast<Player*>(target)->IsGameMaster() && !IsPositiveEffect(m_spellInfo, eff, affectiveCaster, target))
+            if (static_cast<Player*>(target)->TakesNoPart() && !IsPositiveEffect(m_spellInfo, eff, affectiveCaster, target))
                 return false;
         }
 

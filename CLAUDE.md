@@ -82,18 +82,16 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   listens on 127.0.0.1, checks the Host header and wants an `X-Panel` header on every action, so other
   websites can't use it. `server.sh start` starts it, `server.sh stop` leaves it running for its Start
   button, and stopping it leaves the server running. After changing its Python files: `server.sh panel`.
-- "Watch" on a running test or an online character spectates it in benilla (the release build), on the
-  ADMINISTRATOR account's character `Watcher`; with one open already it only moves that one. Settings are in
-  `<root>/server/watch`, the log in `server/logs/watch-stdout.log`. To make the character on a new database, run
-  benilla with `WOW_UNATTENDED=1`, the account and `WOW_PROBE_CHARCREATE=Watcher,1,8,1
-  WOW_PROBE_CHARCREATE_KEEP=1`, without `WOW_CHAR`.
-- Spectating is `.spectate <name>` and `.spectate off` (from the console with the spectator's name at the end),
-  in `src/game/Entities/Spectator.cpp`. Underneath it is an invisible game master: the server moves the
-  camera, follows the target between maps and dungeon copies without binding to them, refuses every
-  action of the client, and sends the target's group as the spectator's own raid. The character is saved where
-  it stood before. Its screen is the 1.12 addon `singleplayer/addons/Spectator`, which the panel copies into the
-  watcher's benilla at each start. Click a member, or press 1 to 5, to follow that one.
-  Its Characters page only reads: gear, bags, talents, skills and reputation from the databases
+- "Watch" on a running test or an online character spectates it in benilla (the release build); with one open
+  already it only moves that one. Settings are in `<root>/server/watch`, the log in `server/logs/watch-stdout.log`.
+- A spectator is no character and no game master: it is whoever logs in on the account `SPECTATOR` (no rights; the
+  server creates it when missing). The server makes up its body in memory (`src/game/Entities/Spectator.cpp`), which is never
+  saved, seen or counted (`Player::TakesNoPart`), moves the camera, follows the target between maps and dungeon copies
+  without binding to them, refuses every action of the client, sends the target's group as its own raid, and colours
+  npcs as the target sees them. `.spectate <name>`, from the console or the spectator itself, picks the target. Its
+  screen is the 1.12 addon `singleplayer/addons/Spectator`, which the panel copies into that benilla at each start.
+  Click a member, or press 1 to 5, to follow that one.
+- The panel's Characters page only reads: gear, bags, talents, skills and reputation from the databases
   (an online character as last saved), names and spell texts from the dbc files. The core does not store
   character stats (`character_stats` is empty), so they are not shown. A running test's party links to
   its bots' sheets; the framework deletes them when the test ends.

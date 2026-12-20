@@ -457,6 +457,10 @@ bool WorldSession::Update(uint32 diff)
                 if (!IsOffline())
                     SetOffline();
 
+                // nothing of a spectator is worth coming back to
+                if (_player && IsSpectator())
+                    LogoutPlayer();
+
                 m_socket = m_requestSocket;
                 m_requestSocket = nullptr;
                 sLog.outDetail("New Session key %s", m_socket->GetSessionKey().AsHexStr());
@@ -499,6 +503,12 @@ bool WorldSession::Update(uint32 diff)
             {
                 if (!_player)
                     return false;
+
+                if (IsSpectator())
+                {
+                    LogoutPlayer();
+                    return false;
+                }
 
                 // give the opportunity for this player to reconnect within 20 sec
                 SetOffline();
@@ -638,7 +648,7 @@ void WorldSession::LogoutPlayer()
             bg->EventPlayerLoggedOut(_player);
 
         ///- Teleport to home if the player is in an invalid instance
-        if (!_player->m_InstanceValid && !_player->IsGameMaster())
+        if (!_player->m_InstanceValid && !_player->TakesNoPart())
         {
             _player->TeleportToHomebind();
             // this is a bad place to call for far teleport because we need player to be in world for successful logout
