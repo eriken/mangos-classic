@@ -190,7 +190,7 @@ namespace Movement
         }
 
 #ifdef ENABLE_PLAYERBOTS
-        if (!pathEmpty && !transport && !args.flags.falling && unit.IsPlayer() && !static_cast<Player&>(unit).isRealPlayer())
+        if (!pathEmpty && !transport && !args.flags.falling && !args.flags.flying && unit.IsPlayer() && !static_cast<Player&>(unit).isRealPlayer())
         {
             if (!StopBeforeLava(unit, args.path))
                 return 0;
