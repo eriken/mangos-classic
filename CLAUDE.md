@@ -240,6 +240,10 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   least health, casters first, until it dies. The others attack the skull, and without one the enemy with the least
   health. Once the skull is on the tank, the tank goes for the enemy it has the least threat on. A player who tanks
   marks for themselves. Raids are unchanged. Deadmines with this, 2026-12-19: 4 of 4 clears, no deaths.
+- In five-player dungeons bots use crowd control only once there is a skull and the pull is dangerous: five or more
+  enemies, or three when the healer is below half mana or somebody below 40% health (`CcTargetValue.cpp`). They hold
+  one enemy of three, two of more, never with fear, and attack held ones last; area spells wait. Holding on every
+  pull of three made Deadmines about 11 minutes slower and saved nobody.
 - Five-player test parties have five different classes. Only a tank may double up: a Horde leader who is a
   damage-dealing warrior still needs a warrior tank.
 - With nobody online, playerbots throttles bots, and until 2026-12-19 only a test's host was exempt: the
