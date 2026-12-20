@@ -58,6 +58,7 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
 - `db.sh` writes classic-db's (gitignored) `InstallFullDB.config` and runs its installer, with the
   playerbots SQL from `<root>/playerbots/sql` (`PLAYERBOTS_SQL_PATH`, our classic-db change). It refuses
   to replace existing databases without `--force`, which deletes every character and account.
+  Both end with our own world changes, `singleplayer/sql/world/*.sql` (each can run more than once).
   `update` reinstalls only the world database, reruns the playerbots world SQL (it drops and recreates
   its own tables) and applies core updates; playerbots *character* SQL holds bot data, so new files
   there are applied by hand. Both back up characters and accounts to `<root>/server/backups` first.

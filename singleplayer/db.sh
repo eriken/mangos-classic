@@ -140,4 +140,13 @@ update() {
   echo "Databases updated: ${DATABASES[*]}"
 }
 
+our_world_changes() {  # singleplayer/sql/world/*.sql, each of which can run more than once
+  local f
+  for f in "$REPO"/singleplayer/sql/world/*.sql; do
+    echo "Our world change: $(basename "$f")"
+    as_mangos mysql classicmangos < "$f"
+  done
+}
+
 "$COMMAND"
+our_world_changes
