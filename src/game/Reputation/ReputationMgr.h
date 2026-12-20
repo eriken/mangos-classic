@@ -106,6 +106,7 @@ class ReputationMgr
     public:                                                 // senders
         void SendInitialReputations();
         void SendForceReactions();
+        void SendStandingsTo(Player* viewer) const;         // the viewer's client then sees every faction as this player does
         void SendState(FactionState const* faction);
 
     private:                                                // internal helper functions

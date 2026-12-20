@@ -154,6 +154,10 @@ void Player::Spectate(Player* target)
     m_spectating->roster.clear();
     m_spectating->lost = 0;
     m_spectating->timer = SPECTATE_UPDATE_INTERVAL;
+
+    // the client colours npcs, players and zones by its own character: show them as the target sees them
+    setFaction(target->GetFaction());
+    target->GetReputationMgr().SendStandingsTo(this);
 }
 
 void Player::LoseSpectated()

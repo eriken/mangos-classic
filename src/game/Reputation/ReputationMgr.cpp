@@ -163,6 +163,25 @@ void ReputationMgr::SendForceReactions()
     m_player->SendDirectMessage(data);
 }
 
+void ReputationMgr::SendStandingsTo(Player* viewer) const
+{
+    ForcedReactions ranks;
+    for (auto const& itr : m_factions)
+        if (FactionEntry const* factionEntry = sFactionStore.LookupEntry(itr.second.ID))
+            ranks[factionEntry->ID] = GetRank(factionEntry);
+    for (auto const& itr : m_forcedReactions)
+        ranks[itr.first] = itr.second;
+
+    WorldPacket data(SMSG_SET_FORCED_REACTIONS, 4 + ranks.size() * (4 + 4));
+    data << uint32(ranks.size());
+    for (auto const& itr : ranks)
+    {
+        data << uint32(itr.first);                          // faction_id (Faction.dbc)
+        data << uint32(itr.second);                         // reputation rank
+    }
+    viewer->SendDirectMessage(data);
+}
+
 void ReputationMgr::SendState(FactionState const* faction)
 {
     uint32 count = 1;
