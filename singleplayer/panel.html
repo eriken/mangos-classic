@@ -271,11 +271,30 @@ function attempt(a) {
   return node;
 }
 
+// The uptime counts on by itself between refreshes, unless the panel has lost its server.
+let started, ticking;
+function tick() {
+  clearTimeout(ticking);
+  const node = $("uptime");
+  if (!node || !$("lost").hidden) return;
+  const t = Math.max(0, Math.floor((Date.now() - started) / 1000)), pad = n => String(n).padStart(2, "0");
+  const days = Math.floor(t / 86400), hours = Math.floor(t / 3600) % 24;
+  ticking = setTimeout(tick, 1005 - (Date.now() - started) % 1000);  // just after the next full second
+  node.textContent = (days ? days + "-" : "") + (t >= 3600 ? pad(hours) + ":" : "") + pad(Math.floor(t / 60) % 60) + ":" + pad(t % 60);
+}
+
 function show() {
   const s = state.server, up = s.status === "running", busy = state.job?.running;
   const label = { running: "Server running", starting: "Server starting…", stopping: "Server stopping…", restarting: "Server restarting…", stopped: "Server stopped" }[s.status];
-  const status = $("status"), uptime = up && s.uptime ? el("span", { className: "dim", style: "font-weight:400;font-size:15px" }, "  up " + s.uptime) : "";
+  const status = $("status"), uptime = up && s.uptime ? el("span", { className: "dim", style: "font-weight:400;font-size:15px" }, "  up ", el("span", { id: "uptime" })) : "";
   status.replaceChildren(label, uptime);
+  if (uptime) {
+    // ps gives [[days-]hours:]minutes:seconds. Keep the known start while it agrees, so the counter never jumps back.
+    const seconds = s.uptime.trim().split(/[-:]/).reverse().reduce((sum, n, i) => sum + n * [1, 60, 3600, 86400][i], 0);
+    const start = Date.now() - seconds * 1000;
+    if (!(Math.abs(start - started) < 2000)) started = start;
+    tick();
+  }
   $("dot").className = "dot " + s.status;
   const any = s.mangosd || s.realmd;
   $("start").hidden = !!any || busy; $("stop").hidden = !any && !busy; $("restart").hidden = !any && !busy;
