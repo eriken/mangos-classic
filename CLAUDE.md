@@ -230,11 +230,15 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
 - Dungeon test parties always have a priest, paladin or shaman (`mgroup ... resurrector=1`).
 - Since 2026-12-19 they also have a real tank and healer: `HandleGroup` now passes the role it picked to the
   new bot, which chooses its talent build by it. Before, any build came out and most parties had no tank.
-  Tanks are warriors and paladins; our builds have none for a tanking druid.
+  Tanks are warriors and paladins; our builds have none for a tanking druid. Every five-player dungeon test is led
+  by a protection warrior, for now, to make runs comparable (`$(leader)` in `RegisterInstance.cpp`).
 - Bots walk by the navmesh, which has no doors, so they pass closed ones. The Deadmines' Iron Clad Door is the
   exception since 2026-12-19: the party's leader fires the cannon and waits until it opens (`fire deadmines cannon`).
   They need no gunpowder, as the server does not ask for it; a real player's client does.
-- The tank leads the clear tests and, in any dungeon, starts the fights: the others attack only what already
+- The Deadmines ship has water in its hull that no path leaves. Bots seldom get in, we don't know how; one that does
+  is put back beside its party (`leave deadmines hull`). The log line "is in the Deadmines ship's hull" tells where it
+  was before. Tests: `movement_deadmines_ship_from_hull` and `_deck`.
+- The tank leads the dungeon tests and, in any dungeon, starts the fights: the others attack only what already
   fights while a living tank is there (`AttackAnythingAction::isUseful`).
 - In five-player dungeons the first tank marks a skull (`dungeon skull needed` runs `mark rti`): the enemy with the
   least health, casters first, until it dies. The others attack the skull, and without one the enemy with the least
