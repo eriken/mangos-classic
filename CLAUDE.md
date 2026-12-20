@@ -262,7 +262,8 @@ to switch it on), so the normal server can run tests. Nothing runs unless a test
   spot with lava all round would now stand still. At first it also stopped at narrow cracks over deep
   lava, and a party stood at one in Ragefire for good (`movement_ragefire_stuck_spot`); cracks up to 5
   yards wide and at least 3 above the lava no longer count. Until 2026-12-20 it cut flights as well, and bots fell
-  off the gryphon over Ironforge's forge. Tests: `movement_leaves_lava_ledge`,
+  off the gryphon over Ironforge's forge. Lava 10 yards or more below does not count either: in Blackrock
+  Mountain bots go straight down through the air, and hung there. Tests: `movement_over_lava_*`, `movement_leaves_lava_ledge`,
   `movement_stops_before_lava`.
 - Results from before 2026-12-19 used `gear=best`, an optimistic ceiling. An ABORT (for example a
   leader that left the dungeon) is retried, up to three attempts. Results vary between runs: repeat a test

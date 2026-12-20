@@ -60,6 +60,9 @@ namespace Movement
         // reason to stop. Where such a stretch began, and how long it is so far.
         float const crackWidth = 5.0f;
         float const crackHeight = 3.0f;
+        // Lava further down than this is no danger however wide it is: in Blackrock Mountain bots go straight down
+        // through the air a hundred yards above it, and stopping there left them hanging.
+        float const deepLava = 10.0f;
         size_t crackPoint = 0;
         Vector3 crackStart;
         float crackLength = 0.0f;
@@ -89,7 +92,7 @@ namespace Movement
                 else
                     crackLength += step.length() / count;
 
-                blocked = above < crackHeight || crackLength > crackWidth || (n == count && i + 1 == path.size());
+                blocked = above < crackHeight || (crackLength > crackWidth && above < deepLava) || (n == count && i + 1 == path.size());
             }
 
             if (!blocked)
