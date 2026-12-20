@@ -30,6 +30,10 @@
 #include "Server/SQLStorages.h"
 #include "Policies/Singleton.h"
 #include "GameEvents/moon.h"
+#include "Config/Config.h"
+
+#include <set>
+#include <sstream>
 
 INSTANTIATE_SINGLETON_1(GameEventMgr);
 
@@ -115,6 +119,11 @@ void GameEventMgr::LoadFromDB()
 
     uint32 count = 0;
 
+    std::set<uint32> disabledEvents;
+    std::istringstream disabledList(sConfig.GetStringDefault("Event.Disabled", ""));
+    for (uint32 id; disabledList >> id;)
+        disabledEvents.insert(id);
+
     {
         BarGoLink bar(result->GetRowCount());
         do
@@ -137,6 +146,13 @@ void GameEventMgr::LoadFromDB()
             gameEvent.holiday_id   = HolidayIds(fields[4].GetUInt32());
             gameEvent.linkedTo     = fields[5].GetUInt32();
             gameEvent.description  = fields[6].GetCppString();
+
+            // Off the calendar: only a game master can still start it.
+            if (disabledEvents.count(event_id))
+            {
+                sLog.outString("Event %u (%s) is switched off", event_id, gameEvent.description.c_str());
+                gameEvent.scheduleType = GAME_EVENT_SCHEDULE_SERVERSIDE;
+            }
 
             switch (gameEvent.scheduleType)
             {
@@ -205,6 +221,9 @@ void GameEventMgr::LoadFromDB()
         {
             Field* fields = result->Fetch();
             uint16 event_id = fields[0].GetUInt16();
+            if (disabledEvents.count(event_id))
+                continue;
+
             GameEventData& gameEvent = m_gameEvents[event_id];
 
             if (gameEvent.scheduleType != GAME_EVENT_SCHEDULE_DATE && gameEvent.scheduleType != GAME_EVENT_SCHEDULE_YEARLY)

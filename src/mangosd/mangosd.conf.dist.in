@@ -797,6 +797,10 @@ LogColors = ""
 #        Default: 0 (false)
 #                 1 (true)
 #
+#    Event.Disabled
+#        Entries of the table game_event that never start by themselves, separated by spaces
+#        Default: "" (none)
+#
 #    BeepAtStart
 #        Beep at mangosd start finished (mostly work only at Unix/Linux systems)
 #        Default: 1 (true)
@@ -884,6 +888,7 @@ PetUnsummonAtMount = 0
 PetAttackFromBehind = 0
 AutoDownrank = 0
 Event.Announce = 0
+Event.Disabled = ""
 BeepAtStart = 1
 ShowProgressBars = 0
 WaitAtStartupError = 0
