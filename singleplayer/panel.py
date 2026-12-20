@@ -198,6 +198,14 @@ class Panel:
         except (OSError, ValueError):
             return None
 
+    def is_stopping(self, mangosd):
+        """Whether server.sh, also one run in a terminal, is stopping this mangosd."""
+        try:
+            with open(os.path.join(SERVER, "run", "mangosd.stopping")) as f:
+                return int(f.read()) == mangosd
+        except (OSError, ValueError):
+            return False
+
     def state(self):
         with self.lock:
             if self.cached is None or time.time() - self.cached_at > 2:
@@ -211,6 +219,8 @@ class Panel:
         job = dict(self.job) if self.job else None
         if job and job["running"]:
             status = {"start": "starting", "stop": "stopping", "restart": "restarting"}[job["action"]]
+        elif mangosd and self.is_stopping(mangosd):
+            status = "stopping"
         elif mangosd:
             status = "running" if self.log.ready else "starting"
         else:
@@ -237,6 +247,9 @@ class Panel:
                         hosts.add(host[1])
                     elif m[1] == "completed" and host:
                         results[host[1]] = m[3] or ""
+            elif not self.pid_of("mangosd") or self.is_stopping(mangosd):
+                # It went down while it was being asked, which is no problem when it is meant to.
+                out["server"]["status"] = "stopping"
             else:
                 out["problem"] = "The server does not answer about its tests: " + reply
 

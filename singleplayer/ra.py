@@ -5,7 +5,7 @@ Usage: singleplayer/ra.py <command> [<command> ...]
   Each command as typed in mangosd's console, without the leading dot, e.g. "rndbot runtest pending".
 Environment: RA_USER and RA_PASS (default ADMINISTRATOR, upstream's local GM account), RA_PORT (3443).
 
-Exit status 2 if the remote console can't be reached or refuses the login.
+Exit status 2 if the remote console can't be reached, refuses the login or hangs up before it answers.
 """
 import os
 import socket
@@ -45,8 +45,12 @@ def main():
         sys.exit(2)
 
     for command in commands:
-        sock.sendall(command.encode() + b"\n")
-        out = read_until(sock, [PROMPT]).decode("utf-8", "replace")
+        try:
+            sock.sendall(command.encode() + b"\n")
+            out = read_until(sock, [PROMPT]).decode("utf-8", "replace")
+        except (OSError, ConnectionError) as e:
+            print("ra.py: no answer to \"%s\": %s" % (command, e), file=sys.stderr)
+            sys.exit(2)
         out = out.rstrip()[:-len(PROMPT)].replace("\r", "")
         sys.stdout.write(out if out.endswith("\n") or not out else out + "\n")
     sock.sendall(b"quit\n")

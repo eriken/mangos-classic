@@ -70,12 +70,13 @@ stop_one() {  # stop_one <name> <seconds>
   local name="$1" limit="$2" pid waited=0
   pid="$(pid_of "$name")"
   if [[ -z "$pid" ]]; then echo "$name: not running"; rm -f "$RUN/$name.pid"; return; fi
+  echo "$pid" > "$RUN/$name.stopping"  # tells the panel that this is meant
   kill -TERM "$pid"
   while kill -0 "$pid" 2>/dev/null; do
     (( waited >= limit )) && die "$name (pid $pid) still running after $limit s"
     sleep 1; waited=$(( waited + 1 ))
   done
-  rm -f "$RUN/$name.pid"
+  rm -f "$RUN/$name.pid" "$RUN/$name.stopping"
   echo "$name: stopped after ${waited} s"
 }
 
