@@ -5,11 +5,15 @@
 # on an M3 Pro:
 #   maps    ad: dbc/, maps/, Cameras/                         about 1 min
 #   vmaps   vmap_extractor + vmap_assembler: Buildings/, vmaps/  under 1 min
+#   roads   ad_roads: roads/, where the ground is road, for the mmaps  under 1 min
+#           (the textures in singleplayer/roads.txt, and the patrol routes of friendly creatures
+#           when the world database is installed: singleplayer/road-patrols.py)
 #   mmaps   MoveMapGen: mmaps/ (required: playerbots need pathfinding)  about 4 min
 #
-# Usage: WOW_DATA=/path/to/WoW/Data singleplayer/extract.sh [--force]
+# Usage: WOW_DATA=/path/to/WoW/Data singleplayer/extract.sh [--force | --redo <stage>...]
 #   WOW_DATA  the client's Data folder (the same variable benilla reads). Only read, never changed.
 #   --force   redo every stage.
+#   --redo    redo the stages named, e.g. --redo roads mmaps after changing roads.txt (stop the server first).
 # Environment: THREADS overrides the mmap thread count (default: all cores).
 set -euo pipefail
 
@@ -24,13 +28,18 @@ die() { echo "extract.sh: $*" >&2; exit 1; }
 [[ -n "${WOW_DATA:-}" ]] || die "set WOW_DATA to the client's Data folder"
 DATA="$(cd "$WOW_DATA" 2>/dev/null && pwd)" || die "no folder at WOW_DATA=$WOW_DATA"
 ls "$DATA"/*.MPQ >/dev/null 2>&1 || die "no MPQ files in $DATA"
-for t in ad vmap_extractor vmap_assembler MoveMapGen; do
+for t in ad ad_roads vmap_extractor vmap_assembler MoveMapGen; do
   [[ -x "$TOOLS/$t" ]] || die "missing $TOOLS/$t; run singleplayer/build.sh first"
 done
 MMAP_CONFIG="$REPO/contrib/extractor_scripts/config.json"
 [[ -f "$MMAP_CONFIG" ]] || die "missing $MMAP_CONFIG"
 
-[[ "${1:-}" == --force ]] && rm -f "$OUT"/.done-*
+if [[ "${1:-}" == --force ]]; then
+  rm -f "$OUT"/.done-*
+elif [[ "${1:-}" == --redo ]]; then
+  shift
+  for s in "$@"; do rm -f "$OUT/.done-$s"; done
+fi
 mkdir -p "$OUT" "$ROOT/server/logs"
 LOGS="$ROOT/server/logs"
 
@@ -57,6 +66,17 @@ stage maps "dbc, cameras and maps" \
 stage vmaps "buildings and line of sight" \
   sh -c '"$1/vmap_extractor" -d "$2" -o "$3" && mkdir -p "$3/vmaps" && "$1/vmap_assembler" "$3/Buildings" "$3/vmaps"' \
   _ "$TOOLS" "$DATA" "$OUT"
+roads() {
+  local patrols=""
+  if python3 "$REPO/singleplayer/road-patrols.py" "$OUT/dbc" > "$OUT/road-patrols.txt"; then
+    patrols="$OUT/road-patrols.txt"
+  else
+    echo "no world database: roads from textures only"
+  fi
+  rm -rf "$OUT/roads"
+  "$TOOLS/ad_roads" "$(dirname "$DATA")" extract "$REPO/singleplayer/roads.txt" "$OUT/roads" $patrols
+}
+stage roads "where the ground is road" roads
 mkdir -p "$OUT/mmaps"
 stage mmaps "navigation meshes with $THREADS threads" \
   "$TOOLS/MoveMapGen" --silent --configInputPath "$MMAP_CONFIG" --offMeshInput "$TOOLS/offmesh.txt" \

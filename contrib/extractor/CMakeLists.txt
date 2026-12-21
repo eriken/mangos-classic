@@ -50,3 +50,8 @@ if(MSVC)
 endif()
 
 install(TARGETS ${EXECUTABLE_NAME} DESTINATION ${BIN_DIR}/tools)
+
+# Road textures: which ground the client paints as road, for the move map generator (roads.cpp).
+add_executable(ad_roads roads.cpp loadlib/loadlib.cpp mpq_libmpq.cpp mpq_libmpq.h)
+target_link_libraries(ad_roads mpqlib)
+install(TARGETS ad_roads DESTINATION ${BIN_DIR}/tools)

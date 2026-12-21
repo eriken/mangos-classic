@@ -1,0 +1,48 @@
+# Road textures: ground the bots prefer to walk on (contrib/extractor/roads.cpp, singleplayer/roads.sh).
+# Outdoors a road is terrain painted with one of these; in a city it is the floor of a building model.
+# Chosen by name, then checked against the creatures' patrol routes (2026-12-21): under their waypoints
+# each terrain texture here is 13 to 200 times more common than its share of the world.
+
+# terrain
+tileset\durotar\durotarroad.blp
+tileset\tirisfall\tirisfallstoneroad01.blp
+tileset\barrens\barrensroad01.blp
+tileset\kalidar\kalidarroad.blp
+tileset\ironforge\ironforgerock06road2.blp
+tileset\duskwood\duskwoodcobblestone.blp
+tileset\silverpine\silverpineroad.blp
+tileset\swamp of sorrows\swampsorrowsstoneroad07.blp
+tileset\plaguelandseast\eastplaguedroadbase.blp
+tileset\elwynn\elwynncobblestonebase.blp
+tileset\stranglethorn\stranglethorncobblestoneroad.blp
+tileset\alteracmtns\alteracrockroadbase.blp
+tileset\burningstepps\burningsteppsspireroad01.blp
+tileset\wetlands\wetlandsroad01.blp
+tileset\feralas\feralasroad.blp
+tileset\felwood\felwoodroad.blp
+tileset\kalidar\kalidardarnroad.blp
+tileset\duskwallow marsh\duskwallowstoneroad.blp
+tileset\zulgurub\zulgurubroad01.blp
+tileset\mullgore\mullgoreroad01.blp
+tileset\hyjal\alphahyjalroad.blp
+tileset\darkshore\darkshoreroad.blp
+tileset\westwood\westfallcobblestonebase.blp
+tileset\redridge\redridgerockroadbase.blp
+tileset\the blasted lands\blastedlandsroad.blp
+tileset\aerie peaks\aeriepeaksrockroadbase.blp
+tileset\ashzara\ashzararoad.blp
+tileset\loch modan\lochmodanbrickroadbase.blp
+tileset\ashenvale\ashenvaleroad.blp
+tileset\duskwood\duskwoodcobblestone2.blp
+
+# city streets: floors of buildings (Orgrimmar, Stormwind)
+dungeons\textures\floor\mm_ogrmr_road_01.blp
+dungeons\textures\trim\mm_ogrmr_road_trim_01.blp
+dungeons\textures\floor\mm_street_02.blp
+dungeons\textures\floor\mm_street_03.blp
+dungeons\textures\floor\mm_mstreet_01.blp
+dungeons\textures\floor\mm_hstreet_01.blp
+dungeons\textures\floor\mm_mm_sidewalk_01.blp
+dungeons\textures\floor\mm_mm_hsidewalk_01.blp
+dungeons\textures\floor\mm_msidewalk_01.blp
+dungeons\textures\floor\bm_ldrn_cobblestone01.blp
