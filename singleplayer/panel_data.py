@@ -102,7 +102,9 @@ class Data:
     # ---- characters ----
 
     def characters(self, query, who, race="", klass="", faction=""):
-        where = [matches("c.name", query)]
+        # Test bots are on the random-bot accounts too, and live only for their test: under an hour played, like
+        # deaths.py, keeps them out of the list. A running test's party still links to their sheets.
+        where = [matches("c.name", query), "(COALESCE(a.username, '') NOT LIKE 'RNDBOT%%' OR c.totaltime >= 3600)"]
         if who in ("bots", "players"):
             where.append("COALESCE(a.username, '') %s 'RNDBOT%%'" % ("LIKE" if who == "bots" else "NOT LIKE"))
         # Only numbers and the two faction names get into the query.
