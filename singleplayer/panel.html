@@ -182,6 +182,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
       <div class="search">
         <input type="search" id="characters-query" placeholder="Search by name" aria-label="Search characters">
         <select id="who" aria-label="Which characters"><option value="all">Everyone</option><option value="players">Players</option><option value="bots">Bots</option></select>
+        <button id="characters-clear" disabled>Clear filters</button>
       </div>
       <div class="search filters">
         <select id="faction" aria-label="Faction"><option value="">Faction</option><option value="alliance">Alliance</option><option value="horde">Horde</option></select>
@@ -539,6 +540,16 @@ async function route() {
 const pause = {};
 for (const kind of Object.keys(kinds)) $(kind + "-query").oninput = () => { clearTimeout(pause[kind]); pause[kind] = setTimeout(browse, 200, kind); };
 for (const id of ["who", "faction", "race", "class"]) $(id).onchange = () => browse("characters");
+// One click back to everyone: the search box and every filter. Greyed out while there is nothing to clear.
+const characterFilters = { "characters-query": "", who: "all", faction: "", race: "", class: "" };
+const filtered = () => Object.entries(characterFilters).some(([id, none]) => $(id).value !== none);
+for (const id of Object.keys(characterFilters)) $(id).addEventListener("input", () => $("characters-clear").disabled = !filtered());
+$("characters-clear").onclick = () => {
+  for (const [id, none] of Object.entries(characterFilters)) $(id).value = none;
+  $("characters-clear").disabled = true;
+  browse("characters");
+};
+$("characters-clear").disabled = !filtered();   // a reload can keep what was chosen
 addEventListener("hashchange", route);
 route();
 
