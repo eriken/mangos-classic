@@ -257,7 +257,7 @@ function attempt(a) {
     el("summary", {},
       el("div", { className: "top" }, testName(a.test),
         !running && el("span", { className: "verdict " + a.verdict }, a.verdict),
-        el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed)),
+        testClock(a, running),
         running && el("button", { title: "Spectate this party in benilla", onclick: e => { e.preventDefault(); watch(a.leader); } }, "Watch"),
         running && el("button", { title: "End this test now", onclick: e => { e.preventDefault(); stopTest(a); } }, "Cancel")),
       el("div", { className: "facts" },
@@ -266,6 +266,25 @@ function attempt(a) {
   node.addEventListener("toggle", () => node.open ? open.add(a.id) : open.delete(a.id));
   return node;
 }
+
+// A running test's time counts on by itself every second, like the uptime. The log gives its elapsed time only now
+// and then, so each refresh estimates the start late by however old that line is: keep the earliest estimate.
+const testStarts = {};
+function testStart(a) {
+  const start = Date.now() - a.elapsed * 1000;
+  if (!(testStarts[a.id] <= start)) testStarts[a.id] = start;
+  return testStarts[a.id];
+}
+function testClock(a, running) {
+  const node = el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed));
+  if (running && a.elapsed != null) node.dataset.since = testStart(a);
+  return node;
+}
+setInterval(() => {
+  if (!$("lost").hidden) return;
+  for (const node of document.querySelectorAll("[data-since]"))
+    node.textContent = clock(Math.max(0, Math.floor((Date.now() - node.dataset.since) / 1000)));
+}, 1000);
 
 // The uptime counts on by itself between refreshes, unless the panel has lost its server.
 let started, ticking;
