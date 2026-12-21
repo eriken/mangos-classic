@@ -85,6 +85,12 @@ select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-
 .browse section { margin: 0; }
 @media (max-width: 860px) { .browse { grid-template-columns: minmax(0, 1fr); } }
 .results { max-height: 75vh; overflow-y: auto; }
+.metrics { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+@media (max-width: 860px) { .metrics { grid-template-columns: minmax(0, 1fr); } }
+.metrics section + section { margin-top: 0; }
+.sheet th { text-align: right; font-weight: 600; padding: 4px 0 4px 14px; font-size: 14px; }
+.sheet th:first-child { text-align: left; padding-left: 0; }
+.sheet td.num { padding-left: 14px; }
 a.pick { display: block; padding: 8px 14px; color: inherit; text-decoration: none; }
 a.pick:hover, a.pick[aria-current] { background: var(--bg); }
 a.pick b { font-weight: 600; }
@@ -150,7 +156,7 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
 </head>
 <body>
 <header><div class="wrap">
-  <nav><a href="#tests">Tests</a><a href="#characters">Characters</a></nav>
+  <nav><a href="#tests">Tests</a><a href="#characters">Characters</a><a href="#metrics">Metrics</a></nav>
   <div class="status"><h1><span class="dot" id="dot"></span><span id="status">Connecting…</span></h1></div>
   <button id="start" class="main" hidden>Start server</button>
   <button id="restart" hidden>Restart</button>
@@ -175,6 +181,16 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
       </div>
       <p class="dim" id="found" style="margin:0 0 8px;font-size:14px"></p>
       <div class="list" id="tests"></div>
+    </section>
+  </main>
+  <main id="page-metrics" class="metrics" hidden>
+    <section>
+      <h2>World bot deaths</h2>
+      <div class="sheet" id="metrics-deaths"><p class="dim">Loading…</p></div>
+    </section>
+    <section>
+      <h2>The last <span id="metrics-span"></span></h2>
+      <div class="sheet" id="metrics-top"></div>
     </section>
   </main>
   <main id="page-characters" class="browse" hidden>
@@ -539,8 +555,11 @@ async function route() {
   const [page, id] = location.hash.slice(1).split("/"), kind = kinds[page] ? page : "tests", mine = ++looked;
   hideTip();
   leaveModel();
-  for (const name of ["tests", "characters"]) $("page-" + name).hidden = name !== kind;
-  for (const a of document.querySelectorAll("nav a")) a.hash === "#" + kind ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  const shown = page === "metrics" ? "metrics" : kind;
+  for (const name of ["tests", "characters", "metrics"]) $("page-" + name).hidden = name !== shown;
+  for (const a of document.querySelectorAll("nav a")) a.hash === "#" + shown ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
+  clearTimeout(metricsTimer);
+  if (shown === "metrics") return showMetrics();
   if (kind === "tests") return;
   if (!turn[kind]) browse(kind);
   current = location.hash;
@@ -569,6 +588,32 @@ $("characters-clear").onclick = () => {
   browse("characters");
 };
 $("characters-clear").disabled = !filtered();   // a reload can keep what was chosen
+// Metrics: the world bots' deaths over the last hour, 6, 12 and 24 hours (singleplayer/deaths.py), every minute.
+let metricsTimer;
+async function showMetrics() {
+  clearTimeout(metricsTimer);
+  metricsTimer = setTimeout(showMetrics, 60000);
+  let m;
+  try { m = await api("/api/metrics"); }
+  catch (e) { return $("metrics-deaths").replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); }
+  const num = (v, digits) => v == null ? "–" : v.toFixed(digits);
+  const span = h => h === 1 ? "hour" : h + " hours";
+  const rows = m.windows.map(w => el("tr", {},
+    el("td", {}, "Last " + span(w.hours), w.covered < w.hours - 0.05 && el("span", { className: "dim" }, ` (log covers ${w.covered.toFixed(1)} h)`)),
+    el("td", { className: "num" }, String(w.deaths)), el("td", { className: "num" }, num(w.per_hour, 1)),
+    el("td", { className: "num" }, num(w.per_bot_day, 2))));
+  $("metrics-deaths").replaceChildren(
+    el("table", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "Deaths"), el("th", {}, "Per hour"), el("th", {}, "Per bot a day")), ...rows),
+    el("p", { className: "sub", style: "margin-top:10px" }, `${m.bots} world bots. Averages are over the part of each window the log covers`
+      + (m.log_begins ? `; it begins ${m.log_begins}.` : "; nothing logged yet.")));
+  const longest = m.windows[m.windows.length - 1].hours;
+  $("metrics-span").textContent = span(longest);
+  const list = (title, pairs) => [el("h3", {}, title), pairs.length
+    ? el("table", {}, ...pairs.map(([name, n]) => el("tr", {}, el("td", {}, name), el("td", { className: "num" }, String(n)))))
+    : el("p", { className: "dim" }, "None.")];
+  $("metrics-top").replaceChildren(...list("Most deaths", m.top_bots), ...list("Zones", m.top_zones), ...list("Killed by", m.top_causes));
+}
+
 addEventListener("hashchange", route);
 route();
 

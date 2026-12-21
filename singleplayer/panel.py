@@ -20,6 +20,8 @@ import struct
 import subprocess
 import sys
 import threading
+
+import deaths  # singleplayer/deaths.py: the world bots' deaths
 import time
 import webbrowser
 import zlib
@@ -454,6 +456,11 @@ class Handler(BaseHTTPRequestHandler):
             self.art(parse_qs(query).get("file", [""])[0])
         elif path == "/api/state":
             self.reply(200, self.panel.state())
+        elif path == "/api/metrics":
+            try:
+                self.reply(200, deaths.metrics())
+            except (OSError, subprocess.SubprocessError, ValueError) as e:
+                self.reply(500, {"error": "Can't read the death log: %s" % e})
         elif path == "/api/tests":
             self.reply(200, self.panel.search(parse_qs(query).get("q", [""])[0]))
         elif re.fullmatch(r"/api/(characters(/(\d{1,9}|[A-Za-z]{2,12}))?|items/\d{1,9})", path):
