@@ -347,7 +347,7 @@ async function refresh() {
     if (!(e instanceof TypeError)) console.error(e);
     $("lost").hidden = false;
   }
-  timer = setTimeout(refresh, 3000);
+  timer = setTimeout(refresh, 1000);
 }
 
 let asked = 0, note;

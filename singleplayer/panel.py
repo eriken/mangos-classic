@@ -209,7 +209,7 @@ class Panel:
 
     def state(self):
         with self.lock:
-            if self.cached is None or time.time() - self.cached_at > 2:
+            if self.cached is None or time.time() - self.cached_at > 0.8:
                 self.cached = self.read_state()
                 self.cached_at = time.time()
             return self.cached
