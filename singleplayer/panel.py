@@ -473,12 +473,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def look_up(self, path, query):
         """/api/characters searches; with a number or a name after it, that one. /api/items/<number> is the tooltip of one."""
-        words, who = (query.get(key, [""])[0][:100] for key in ("q", "who"))
+        words, who, race, klass, faction = (query.get(key, [""])[0][:100] for key in ("q", "who", "race", "class", "faction"))
         try:
             if len(path) == 2:
                 found = (self.data.character if path[0] == "characters" else self.data.item)(path[1])
             else:
-                found = self.data.characters(words, who)
+                found = self.data.characters(words, who, race, klass, faction)
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
             return self.reply(500, {"error": str(e)})
         self.reply(200, found) if found else self.reply(404, {"error": "There is no such %s any more." % path[0][:-1]})

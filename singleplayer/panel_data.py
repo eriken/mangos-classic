@@ -12,6 +12,7 @@ import threading
 from panel_art import Client, Looks
 
 LIMIT = 100  # rows per search
+FACTION_RACES = {"alliance": (1, 3, 4, 7), "horde": (2, 5, 6, 8)}
 
 QUALITIES = ["poor", "common", "uncommon", "rare", "epic", "legendary", "artifact"]
 EQUIPMENT = ["Head", "Neck", "Shoulders", "Shirt", "Chest", "Waist", "Legs", "Feet", "Wrists", "Hands", "Ring",
@@ -100,10 +101,17 @@ class Data:
 
     # ---- characters ----
 
-    def characters(self, query, who):
+    def characters(self, query, who, race="", klass="", faction=""):
         where = [matches("c.name", query)]
         if who in ("bots", "players"):
             where.append("COALESCE(a.username, '') %s 'RNDBOT%%'" % ("LIKE" if who == "bots" else "NOT LIKE"))
+        # Only numbers and the two faction names get into the query.
+        if race.isdigit():
+            where.append("c.race = %d" % int(race))
+        if klass.isdigit():
+            where.append("c.class = %d" % int(klass))
+        if faction in FACTION_RACES:
+            where.append("c.race IN (%s)" % ", ".join(map(str, FACTION_RACES[faction])))
         rows = self.query(
             "SELECT c.guid, c.name, c.race, c.class, c.level, c.online, c.map, c.zone, a.username LIKE 'RNDBOT%%' AS bot,"
             " COUNT(*) OVER () AS found FROM classiccharacters.characters c"

@@ -181,6 +181,11 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
         <input type="search" id="characters-query" placeholder="Search by name" aria-label="Search characters">
         <select id="who" aria-label="Which characters"><option value="all">Everyone</option><option value="players">Players</option><option value="bots">Bots</option></select>
       </div>
+      <div class="search">
+        <select id="faction" aria-label="Faction"><option value="">Both factions</option><option value="alliance">Alliance</option><option value="horde">Horde</option></select>
+        <select id="race" aria-label="Race"><option value="">All races</option><option value="3">Dwarf</option><option value="7">Gnome</option><option value="1">Human</option><option value="4">Night Elf</option><option value="2">Orc</option><option value="6">Tauren</option><option value="8">Troll</option><option value="5">Undead</option></select>
+        <select id="class" aria-label="Class"><option value="">All classes</option><option value="11">Druid</option><option value="3">Hunter</option><option value="8">Mage</option><option value="2">Paladin</option><option value="5">Priest</option><option value="4">Rogue</option><option value="7">Shaman</option><option value="9">Warlock</option><option value="1">Warrior</option></select>
+      </div>
       <p class="sub" id="characters-found" style="margin:0 0 8px"></p>
       <div class="list results" id="characters-list"></div>
     </section>
@@ -392,7 +397,7 @@ const table = (rows) => el("table", {}, ...rows.map(cells => el("tr", {}, ...cel
 
 const kinds = {
   characters: {
-    path: () => `/api/characters?who=${$("who").value}&q=`,
+    path: () => `/api/characters?who=${$("who").value}&faction=${$("faction").value}&race=${$("race").value}&class=${$("class").value}&q=`,
     none: "No character matches.", hint: "Choose a character to see its gear, bags, skills and reputation.",
     row: c => [el("b", {}, c.name), el("div", { className: "sub" }, `Level ${c.level} ${c.race} ${c.class}${c.bot ? "" : ", player"}${c.online ? ", online" : ""}`)],
     sheet: characterSheet,
@@ -531,7 +536,7 @@ async function route() {
 }
 const pause = {};
 for (const kind of Object.keys(kinds)) $(kind + "-query").oninput = () => { clearTimeout(pause[kind]); pause[kind] = setTimeout(browse, 200, kind); };
-$("who").onchange = () => browse("characters");
+for (const id of ["who", "faction", "race", "class"]) $(id).onchange = () => browse("characters");
 addEventListener("hashchange", route);
 route();
 
