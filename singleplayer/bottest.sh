@@ -144,7 +144,7 @@ track() {  # sets LIST to our entries and adds their hosts to HOSTS; not in a su
 say "Queued $expected test(s); status every $EVERY s."
 
 # The server's log since we queued, read for our attempts only (their host bots, from track):
-#   [TestAction] Bot <bot> starting test: <test>
+#   [TestAction] Bot <bot> starting test: <test> at <unix time>
 #   [TestAction] Bot <bot> cmd[<n>]: <command> => <RESULT> <message>
 #   [TestParty] <test> | <leader> | <count> bot(s): ...
 #   [TestDeath] <test> | <leader> | <bot> (<class>) died, last seen with ..., attacked by ...
@@ -160,8 +160,8 @@ scan() {
     BEGIN { n = split(hosts, a, " "); for (i = 1; i <= n; i++) ours[a[i]] = 1 }
     /^\[TestAction\] Bot [^ ]+ starting test: / {
       if (!($3 in ours)) next
-      k++; att[$3] = k; test[k] = $NF; lead[k] = $3; step[k] = "starting"
-      if (mode == "events") print "start    " $NF " (leader " $3 ")"
+      k++; att[$3] = k; test[k] = $6; lead[k] = $3; step[k] = "starting"
+      if (mode == "events") print "start    " $6 " (leader " $3 ")"
       next
     }
     /^\[TestAction\] Bot [^ ]+ cmd\[/ {

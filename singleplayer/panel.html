@@ -288,13 +288,19 @@ function attempt(a) {
 const testStarts = {};
 function testStart(a) {
   // By leader too: the numbers start again at each server start, and test 1 then took the old test 1's start.
+  // The server logs the start (2026-12-21); an estimate from a late or old line ran a few seconds behind, and jumped.
+  if (a.since) return a.since * 1000;
   const key = `${a.id}|${a.test}|${a.leader}`, start = Date.now() - a.elapsed * 1000;
   if (!(testStarts[key] <= start)) testStarts[key] = start;
   return testStarts[key];
 }
 function testClock(a, running) {
   const node = el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed));
-  if (running && a.elapsed != null) node.dataset.since = testStart(a);
+  if (running && (a.elapsed != null || a.since)) {
+    node.dataset.since = testStart(a);
+    // Drawn from the start at once: the page is drawn again every second, and the log's elapsed can be seconds old.
+    node.textContent = clock(Math.max(0, Math.floor((Date.now() - node.dataset.since) / 1000)));
+  }
   return node;
 }
 setInterval(() => {

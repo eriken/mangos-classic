@@ -73,7 +73,7 @@ class TestLog:
     each start, so the attempts are those since then."""
 
     QUEUED = re.compile(r"\[TestQueue\] .*? \| (\S+) \| queued (\S+), started (\S+)")
-    START = re.compile(r"\[TestAction\] Bot (\S+) starting test: (.+)")
+    START = re.compile(r"\[TestAction\] Bot (\S+) starting test: (\S+)(?: at (\d+))?")
     STEP = re.compile(r"\[TestAction\] Bot (\S+) cmd\[\d+\]: (.*?)(?: => .*)?$")
     OBSERVE = re.compile(r"\[TestAction\] Bot (\S+) observing test .*?, elapsed (\d+)s, (.*)")
     VERDICT = re.compile(r"\[TestAction\] Bot (\S+) test ([A-Z]+): (.*)")
@@ -117,7 +117,7 @@ class TestLog:
         if m := self.START.match(line):
             queued, started = self.times.pop(m[1], (None, None))
             attempt = {"queued": queued, "started": started, "id": len(self.attempts) + 1, "test": m[2], "leader": m[1], "verdict": None,
-                       "message": "", "step": "starting", "elapsed": None, "party": [], "events": [],
+                       "message": "", "step": "starting", "elapsed": None, "since": int(m[3]) if m[3] else None, "party": [], "events": [],
                        "deaths": 0, "bosses": [], "boss_count": None, "now": {}}
             self.attempts.append(attempt)
             self.current[m[1]] = attempt
