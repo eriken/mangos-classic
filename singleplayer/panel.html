@@ -287,9 +287,10 @@ function attempt(a) {
 // and then, so each refresh estimates the start late by however old that line is: keep the earliest estimate.
 const testStarts = {};
 function testStart(a) {
-  const start = Date.now() - a.elapsed * 1000;
-  if (!(testStarts[a.id] <= start)) testStarts[a.id] = start;
-  return testStarts[a.id];
+  // By leader too: the numbers start again at each server start, and test 1 then took the old test 1's start.
+  const key = `${a.id}|${a.test}|${a.leader}`, start = Date.now() - a.elapsed * 1000;
+  if (!(testStarts[key] <= start)) testStarts[key] = start;
+  return testStarts[key];
 }
 function testClock(a, running) {
   const node = el("span", { className: "dim", style: "font-variant-numeric:tabular-nums" }, clock(a.elapsed));
