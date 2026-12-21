@@ -77,9 +77,13 @@ roads() {
   "$TOOLS/ad_roads" "$(dirname "$DATA")" extract "$REPO/singleplayer/roads.txt" "$OUT/roads" $patrols
 }
 stage roads "where the ground is road" roads
-mkdir -p "$OUT/mmaps"
-stage mmaps "navigation meshes with $THREADS threads" \
+# MoveMapGen skips every tile whose file is there already, so a rebuild starts from an empty folder.
+mmaps() {
+  rm -rf "$OUT/mmaps"
+  mkdir -p "$OUT/mmaps"
   "$TOOLS/MoveMapGen" --silent --configInputPath "$MMAP_CONFIG" --offMeshInput "$TOOLS/offmesh.txt" \
-  --workdir "$OUT/" --buildGameObjects --threads "$THREADS"
+    --workdir "$OUT/" --buildGameObjects --threads "$THREADS"
+}
+stage mmaps "navigation meshes with $THREADS threads" mmaps
 
 echo "Data ready in $OUT: $(ls "$OUT"/dbc | wc -l | tr -d ' ') dbc, $(ls "$OUT"/maps | wc -l | tr -d ' ') map tiles, $(ls "$OUT"/vmaps | wc -l | tr -d ' ') vmap files, $(ls "$OUT"/mmaps | wc -l | tr -d ' ') mmap files"
