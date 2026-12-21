@@ -64,6 +64,15 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   there are applied by hand. Both back up characters and accounts to `<root>/server/backups` first.
 - `extract.sh` reads the client's `Data` folder (`WOW_DATA`, the variable benilla uses too) and writes
   `<root>/server/data`. Each stage leaves a `.done-<stage>` marker and is skipped next time.
+- Roads (2026-12-21): the client has no list of roads, only road textures. `extract.sh`'s `roads` stage runs
+  `ad_roads` (`contrib/extractor/roads.cpp`), which writes `server/data/roads/`, a grid per tile of where the
+  ground is road. It counts terrain painted with a texture in `singleplayer/roads.txt`, building floors (city
+  streets) with one, and 5-yard corridors along the patrol routes of friendly creatures (`singleplayer/road-patrols.py`;
+  most of Orgrimmar is not painted as road). `MoveMapGen` marks ground there as `NAV_AREA_ROAD` (7), flagged as
+  ordinary ground, so only a filter that prices areas sees it: bots pay 1.5 for other ground (`PathFinder::createFilter`).
+  After changing the list: stop the server, `extract.sh --redo roads mmaps`. Walks beyond a bot's sight distance
+  (60 yards) follow the travel-node paths stored in `ai_playerbot_travelnode_path`, worked out on the old meshes, so
+  they don't use roads yet.
 - `server.sh start` runs `configure.sh` first, so the config always matches our overrides. mangosd
   opens its port before it loads the world, so readiness is its `SERVER STARTUP TIME` log line: about
   100 s on the first start (the bots' equipment cache), about 16 s after. `stop` takes about 20 s while
