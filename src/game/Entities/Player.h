@@ -2036,6 +2036,16 @@ class Player : public Unit
 
         uint32 EnvironmentalDamage(EnvironmentalDamageType type, uint32 damage);
 
+        // Who killed this player last, and how (singleplayer, 2026-12-21: the bots' death log). By the time a bot
+        // sees it is dead its attackers are gone. Killer "" with a spell or environment of 0 means unknown.
+        // "recorded" is set on each death and cleared by whoever logs it, so a bot dead at login is not counted again.
+        struct LastDeath { bool recorded = false; std::string killer; uint32 killerLevel = 0; uint32 killerEntry = 0; uint32 spell = 0; int32 environment = -1; };
+        LastDeath const& GetLastDeath() const { return m_lastDeath; }
+        void SetLastDeath(LastDeath const& death) { m_lastDeath = death; }
+        void ClearLastDeath() { m_lastDeath.recorded = false; }
+        int32 m_environmentalDamageType = -1;              // set while environmental damage is dealt
+        LastDeath m_lastDeath;
+
         /*********************************************************/
         /***               FLOOD FILTER SYSTEM                 ***/
         /*********************************************************/

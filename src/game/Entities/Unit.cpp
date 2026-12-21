@@ -1028,6 +1028,22 @@ void Unit::Kill(Unit* killer, Unit* victim, DamageEffectType damagetype, SpellEn
 {
     DEBUG_FILTER_LOG(LOG_FILTER_DAMAGE, "DealDamage %s Killed %s", killer ? killer->GetGuidStr().c_str() : "", victim->GetGuidStr().c_str());
 
+    if (victim->GetTypeId() == TYPEID_PLAYER)
+    {
+        Player* player = static_cast<Player*>(victim);
+        Player::LastDeath death;
+        death.recorded = true;
+        if (killer && killer != victim)
+        {
+            death.killer = killer->GetName();
+            death.killerLevel = killer->GetLevel();
+            death.killerEntry = killer->GetEntry();
+        }
+        death.spell = spellInfo ? spellInfo->Id : 0;
+        death.environment = player->m_environmentalDamageType;
+        player->SetLastDeath(death);
+    }
+
     /*
     *  Preparation: Who gets credit for killing whom, invoke SpiritOfRedemtion?
     */
