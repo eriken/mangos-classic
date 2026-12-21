@@ -4,7 +4,9 @@
 # Usage: singleplayer/server.sh start|stop|restart|status|panel
 #   start    regenerate the config (configure.sh), start realmd, then mangosd, and wait until
 #            mangosd has loaded the world (its "SERVER STARTUP TIME" line: about a minute);
-#            also starts the web panel (panel.py) if it isn't running
+#            also starts the web panel (panel.py) if it isn't running. Without the marker
+#            data/.travel-paths-current (db.sh and extract.sh's mmaps stage remove it) this start
+#            first works out the bots' stored travel paths again on the current meshes.
 #   stop     stop mangosd (it saves every player and bot first), then realmd; the panel stays up,
 #            because its Start button is there
 #   status   what runs, and how many characters are online
@@ -109,11 +111,28 @@ start() {
     listening "$port" && die "port $port is in use by another program: $(lsof -nP -iTCP:"$port" -sTCP:LISTEN | awk 'NR==2 {print $1 " pid " $2}')"
   done
   "$REPO/singleplayer/configure.sh" >/dev/null
+  # The travel-node paths live in the world database and were worked out on some set of meshes:
+  # after a database reinstall or new meshes, this start works them out again (seconds) and saves them.
+  local marker="$SERVER/data/.travel-paths-current" repath=no
+  if [[ ! -f "$marker" ]]; then
+    repath=yes
+    sed -i '' 's/^AiPlayerbot\.RepathTravelNodes = .*/AiPlayerbot.RepathTravelNodes = 1/' "$SERVER/etc/aiplayerbot.conf"
+    grep -q '^AiPlayerbot.RepathTravelNodes = 1' "$SERVER/etc/aiplayerbot.conf" \
+      || die "could not switch on AiPlayerbot.RepathTravelNodes in $SERVER/etc/aiplayerbot.conf"
+    echo "mangosd: working out the bots' travel paths again on the current meshes"
+  fi
   start_panel
   start_one realmd -c ../etc/realmd.conf
   wait_port realmd $LOGIN_PORT 30
   start_one mangosd -c ../etc/mangosd.conf -p ../etc/aiplayerbot.conf
   wait_ready 300
+  if [[ "$repath" == yes ]]; then
+    local line
+    line="$(grep -a '>> Worked out .* travel node paths again' "$LOGS/mangosd-stdout.log" | tail -1)"
+    [[ -n "$line" ]] || die "mangosd did not work out the travel paths again (log: $LOGS/mangosd-stdout.log)"
+    touch "$marker"
+    echo "mangosd: ${line#>> }"
+  fi
 }
 
 stop() {

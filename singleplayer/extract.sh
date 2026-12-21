@@ -79,6 +79,7 @@ roads() {
 stage roads "where the ground is road" roads
 # MoveMapGen skips every tile whose file is there already, so a rebuild starts from an empty folder.
 mmaps() {
+  rm -f "$OUT/.travel-paths-current"   # the next server start works the bots' travel paths out again
   rm -rf "$OUT/mmaps"
   mkdir -p "$OUT/mmaps"
   "$TOOLS/MoveMapGen" --silent --configInputPath "$MMAP_CONFIG" --offMeshInput "$TOOLS/offmesh.txt" \

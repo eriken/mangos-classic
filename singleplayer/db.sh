@@ -150,3 +150,5 @@ our_world_changes() {  # singleplayer/sql/world/*.sql, each of which can run mor
 
 "$COMMAND"
 our_world_changes
+# The bots' travel paths came back as playerbots ships them: the next server start works them out again.
+rm -f "$ROOT/server/data/.travel-paths-current"
