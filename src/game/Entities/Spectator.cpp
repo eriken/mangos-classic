@@ -224,6 +224,11 @@ void Player::UpdateSpectating(uint32 diff)
     if (!target->IsInWorld() || target->IsBeingTeleported())
         return;
 
+    // The client shows a level only up to nine above its own character's, and colours it by the difference:
+    // the body takes the target's level, so creatures show theirs, coloured as the target sees them.
+    if (GetLevel() != target->GetLevel())
+        SetLevel(target->GetLevel());
+
     bool const otherMap = GetMap() != target->GetMap();
     if (otherMap || !IsWithinDistInMap(target, SPECTATE_BODY_DISTANCE))
     {
