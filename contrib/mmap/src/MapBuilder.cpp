@@ -806,7 +806,7 @@ namespace MMAP
                 tileCfg.bmax[0] += tileCfg.borderSize * tileCfg.cs;
                 tileCfg.bmax[2] += tileCfg.borderSize * tileCfg.cs;
 
-                buildCommonTile(tileString, tile, tileCfg, tVerts, tVertCount, tTris, tTriCount, lVerts, lVertCount, lTris, lTriCount, lTriFlags);
+                buildCommonTile(tileString, tile, tileCfg, tVerts, tVertCount, tTris, tTriCount, lVerts, lVertCount, lTris, lTriCount, lTriFlags, int32(mapID));
             }
         }
 
@@ -1011,8 +1011,66 @@ namespace MMAP
         }
     }
 
+    uint8 MapBuilder::roadAt(uint32 mapID, float x, float y)
+    {
+        const int ROAD_GRID = 256;
+        float gx = 32.0f - x / GRID_SIZE, gy = 32.0f - y / GRID_SIZE;  // grid row from X, column from Y
+        int row = int(floor(gx)), col = int(floor(gy));
+        if (row < 0 || row > 63 || col < 0 || col > 63)
+            return 0;
+
+        uint32 key = mapID * 10000 + row * 100 + col;
+        std::shared_ptr<std::vector<uint8>> grid;
+        {
+            std::lock_guard<std::mutex> guard(m_roadsLock);
+            auto found = m_roads.find(key);
+            if (found == m_roads.end())
+            {
+                auto loaded = std::make_shared<std::vector<uint8>>();
+                char fileName[1024];
+                snprintf(fileName, sizeof(fileName), "%s/roads/%03u%02d%02d.road", m_workdir, mapID, row, col);
+                if (FILE* file = fopen(fileName, "rb"))
+                {
+                    loaded->resize(ROAD_GRID * ROAD_GRID);
+                    if (fread(loaded->data(), 1, loaded->size(), file) != loaded->size())
+                        loaded->clear();
+                    fclose(file);
+                }
+                found = m_roads.emplace(key, loaded).first;
+            }
+            grid = found->second;
+        }
+        if (grid->empty())
+            return 0;
+        int r = std::min(ROAD_GRID - 1, int((gx - row) * ROAD_GRID)), c = std::min(ROAD_GRID - 1, int((gy - col) * ROAD_GRID));
+        return (*grid)[r * ROAD_GRID + c];
+    }
+
+    // Ground spans where the road paint is at least half: NAV_AREA_ROAD. Recast's x is the world's Y, its z the world's X.
+    void MapBuilder::markRoads(uint32 mapID, rcCompactHeightfield& chf)
+    {
+        for (int z = 0; z < chf.height; ++z)
+            for (int x = 0; x < chf.width; ++x)
+            {
+                rcCompactCell const& cell = chf.cells[x + z * chf.width];
+                bool checked = false, road = false;
+                for (unsigned int i = cell.index; i < cell.index + cell.count; ++i)
+                {
+                    if (chf.areas[i] != NAV_AREA_GROUND)
+                        continue;
+                    if (!checked)
+                    {
+                        road = roadAt(mapID, chf.bmin[2] + (z + 0.5f) * chf.cs, chf.bmin[0] + (x + 0.5f) * chf.cs) >= 128;
+                        checked = true;
+                    }
+                    if (road)
+                        chf.areas[i] = NAV_AREA_ROAD;
+                }
+            }
+    }
+
     bool MapBuilder::buildCommonTile(const char* tileString, Tile& tile, rcConfig& tileCfg, float* tVerts, int tVertCount, int* tTris, int tTriCount, float* lVerts, int lVertCount,
-                                     int* lTris, int lTriCount, uint8* lTriFlags)
+                                     int* lTris, int lTriCount, uint8* lTriFlags, int32 roadMapId)
     {
         // Build heightfield for walkable area
         tile.solid = rcAllocHeightfield();
@@ -1059,6 +1117,9 @@ namespace MMAP
             printf("%s Failed filtering area!                             \n", tileString);
             return false;
         }
+
+        if (roadMapId >= 0)
+            markRoads(uint32(roadMapId), *tile.chf);
 
         if (!rcBuildDistanceField(m_rcContext, *tile.chf))
         {

@@ -24,6 +24,8 @@
 #include <map>
 #include <future>
 #include <sstream>
+#include <memory>
+#include <mutex>
 
 #include "TerrainBuilder.h"
 #include "IntermediateValues.h"
@@ -118,7 +120,14 @@ namespace MMAP
 
             void buildTile(uint32 mapID, uint32 tileX, uint32 tileY, dtNavMesh* navMesh, uint32 curTile, uint32 tileCount);
             bool buildCommonTile(const char* tileString, Tile& tile, rcConfig& tileCfg, float* tVerts, int tVertCount, int* tTris, int tTriCount, float* lVerts, int lVertCount,
-                                 int* lTris, int lTriCount, uint8* lTriFlags);
+                                 int* lTris, int lTriCount, uint8* lTriFlags, int32 roadMapId = -1);
+
+            // Roads: <workdir>/roads/<map><row><column>.road, ROAD_GRID x ROAD_GRID bytes of road paint per grid tile,
+            // written by ad_roads (contrib/extractor/roads.cpp). Ground spans on road become NAV_AREA_ROAD.
+            uint8 roadAt(uint32 mapID, float x, float y);
+            void markRoads(uint32 mapID, rcCompactHeightfield& chf);
+            std::map<uint32, std::shared_ptr<std::vector<uint8>>> m_roads;
+            std::mutex m_roadsLock;
 
             // move map building
             void buildMoveMapTile(uint32 mapID, uint32 tileX, uint32 tileY, MeshData& meshData, float bmin[3], float bmax[3], dtNavMesh* navMesh);

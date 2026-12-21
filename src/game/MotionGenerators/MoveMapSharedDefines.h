@@ -46,6 +46,9 @@ enum NavArea
     NAV_AREA_GROUND_STEEP   = 10, // unused in cmangos - keeping it for structure
     NAV_AREA_WATER          = 9,
     NAV_AREA_MAGMA_SLIME    = 8, // don't need to differentiate between them
+    // Ground painted as road (contrib/extractor/roads.cpp). Below NAV_AREA_MIN_VALUE, so its polygons are flagged as
+    // NAV_GROUND and every filter walks it as before; only a filter that prices areas tells it apart.
+    NAV_AREA_ROAD           = 7,
     NAV_AREA_MAX_VALUE      = NAV_AREA_GROUND,
     NAV_AREA_MIN_VALUE      = NAV_AREA_MAGMA_SLIME,
     NAV_AREA_ALL_MASK       = 0x3F // max allowed value
