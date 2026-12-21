@@ -24,6 +24,7 @@
 #include "Accounts/AccountMgr.h"
 #include "Anticheat/Anticheat.hpp"
 #include "Entities/Player.h"
+#include "Movement/MoveSplineInit.h"
 #include "Chat/Chat.h"
 #include "Globals/ObjectAccessor.h"
 #include "Globals/ObjectMgr.h"
@@ -46,7 +47,9 @@ static const uint32 SPECTATE_STATS_INTERVAL = 1000;
 static const uint32 SPECTATE_REPEAT_INTERVAL = 5000;        // for a client that has reloaded its interface
 static const uint32 SPECTATE_LOST_TIME = 15000;
 static const uint32 SPECTATE_DISPLAY_ID = 11686;            // an invisible model
-static const float SPECTATE_BODY_DISTANCE = 100.0f;         // the client loads the world around the body, not the camera
+static const float SPECTATE_BODY_DISTANCE = 300.0f;         // further than this the body is teleported (a hearthstone, a portal)
+static const float SPECTATE_BODY_TRAIL = 15.0f;             // the body glides after the target once it is further than this
+static const float SPECTATE_BODY_CATCH_UP = 1.0f;           // in about this many seconds
 
 void CreateSpectatorAccount()
 {
@@ -231,6 +234,19 @@ void Player::UpdateSpectating(uint32 diff)
             SetBattleGroundId(target->GetBattleGroundId(), target->GetBattleGroundTypeId());
         TeleportTo(target->GetMapId(), target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), target->GetOrientation(), TELE_TO_GM_MODE);
         return;
+    }
+
+    // The client loads the world around the body, not the camera, so the body goes along. A teleport would reset the
+    // view, every hundred yards on a flight: the body glides instead, straight through the air, as on a flight path.
+    // Being out of sight and doing nothing, it needs no way around anything.
+    float const distance = GetDistance(target, true, DIST_CALC_BOUNDING_RADIUS);
+    if (distance > SPECTATE_BODY_TRAIL)
+    {
+        Movement::MoveSplineInit init(*this);
+        init.MoveTo(target->GetPositionX(), target->GetPositionY(), target->GetPositionZ(), false, true);
+        init.SetFly();
+        init.SetVelocity(std::max(distance / SPECTATE_BODY_CATCH_UP, target->GetSpeed(MOVE_RUN)));
+        init.Launch();
     }
 
     // The client moves its view only from its own body to another one: the old view is taken back first, in an update of
