@@ -70,9 +70,12 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   streets) with one, and 5-yard corridors along the patrol routes of friendly creatures (`singleplayer/road-patrols.py`;
   most of Orgrimmar is not painted as road). `MoveMapGen` marks ground there as `NAV_AREA_ROAD` (7), flagged as
   ordinary ground, so only a filter that prices areas sees it: bots pay 1.5 for other ground (`PathFinder::createFilter`).
-  After changing the list: stop the server, `extract.sh --redo roads mmaps`. Walks beyond a bot's sight distance
-  (60 yards) follow the travel-node paths stored in `ai_playerbot_travelnode_path`, worked out on the old meshes, so
-  they don't use roads yet.
+  Walks beyond a bot's sight distance (60 yards) follow the travel-node paths stored in `ai_playerbot_travelnode_path`
+  (world database). `AiPlayerbot.RepathTravelNodes = 1` (our playerbots change) works them out again on the current
+  meshes at the next start and saves them, keeping nodes and links; put it in `server/etc/aiplayerbot.local.conf`
+  for one start, then remove it. Done on 2026-12-21: inside Orgrimmar the stored paths went from 43% to 63% on road.
+  After changing the list: stop the server, `extract.sh --redo roads mmaps`, then repath. `db.sh update` and
+  `install` reload the stored paths from playerbots' SQL, so repath after those too.
 - `server.sh start` runs `configure.sh` first, so the config always matches our overrides. mangosd
   opens its port before it loads the world, so readiness is its `SERVER STARTUP TIME` log line: about
   100 s on the first start (the bots' equipment cache), about 16 s after. `stop` takes about 20 s while
