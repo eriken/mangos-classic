@@ -73,6 +73,8 @@ details > summary:hover .name { color: var(--accent); }
 .search input[type=search] { flex: 1; min-width: 0; }
 .search label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .search input[type=number] { width: 60px; }
+.search.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.search.filters select { width: 100%; min-width: 0; }
 #tests { max-height: 70vh; overflow-y: auto; }
 nav { display: flex; gap: 4px; margin-right: 12px; }
 nav a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radius: 6px; }
@@ -181,10 +183,10 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
         <input type="search" id="characters-query" placeholder="Search by name" aria-label="Search characters">
         <select id="who" aria-label="Which characters"><option value="all">Everyone</option><option value="players">Players</option><option value="bots">Bots</option></select>
       </div>
-      <div class="search">
-        <select id="faction" aria-label="Faction"><option value="">Both factions</option><option value="alliance">Alliance</option><option value="horde">Horde</option></select>
-        <select id="race" aria-label="Race"><option value="">All races</option><option value="3">Dwarf</option><option value="7">Gnome</option><option value="1">Human</option><option value="4">Night Elf</option><option value="2">Orc</option><option value="6">Tauren</option><option value="8">Troll</option><option value="5">Undead</option></select>
-        <select id="class" aria-label="Class"><option value="">All classes</option><option value="11">Druid</option><option value="3">Hunter</option><option value="8">Mage</option><option value="2">Paladin</option><option value="5">Priest</option><option value="4">Rogue</option><option value="7">Shaman</option><option value="9">Warlock</option><option value="1">Warrior</option></select>
+      <div class="search filters">
+        <select id="faction" aria-label="Faction"><option value="">Faction</option><option value="alliance">Alliance</option><option value="horde">Horde</option></select>
+        <select id="race" aria-label="Race"><option value="">Race</option><option value="3">Dwarf</option><option value="7">Gnome</option><option value="1">Human</option><option value="4">Night Elf</option><option value="2">Orc</option><option value="6">Tauren</option><option value="8">Troll</option><option value="5">Undead</option></select>
+        <select id="class" aria-label="Class"><option value="">Class</option><option value="11">Druid</option><option value="3">Hunter</option><option value="8">Mage</option><option value="2">Paladin</option><option value="5">Priest</option><option value="4">Rogue</option><option value="7">Shaman</option><option value="9">Warlock</option><option value="1">Warrior</option></select>
       </div>
       <p class="sub" id="characters-found" style="margin:0 0 8px"></p>
       <div class="list results" id="characters-list"></div>
