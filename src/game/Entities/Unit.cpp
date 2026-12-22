@@ -1041,6 +1041,9 @@ void Unit::Kill(Unit* killer, Unit* victim, DamageEffectType damagetype, SpellEn
         }
         death.spell = spellInfo ? spellInfo->Id : 0;
         death.environment = player->m_environmentalDamageType;
+        for (Unit* attacker : player->getAttackers())
+            if (attacker != killer && attacker->GetTypeId() == TYPEID_UNIT)
+                death.others.push_back(std::string(attacker->GetName()) + "(" + std::to_string(attacker->GetLevel()) + ")");
         player->SetLastDeath(death);
     }
 

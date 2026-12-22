@@ -22,6 +22,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(os.path.dirname(HERE))
 LOG = os.path.join(ROOT, "server", "logs", "deaths.csv")
 MYSQL = "/opt/homebrew/opt/mysql@8.4/bin/mysql"
+ATTACKERS_COUNTED = datetime.datetime(2026, 12, 22, 10, 6, 30)
 CLASSES = {1: "warrior", 2: "paladin", 3: "hunter", 4: "rogue", 5: "priest", 7: "shaman", 8: "mage", 9: "warlock", 11: "druid"}
 
 
@@ -55,7 +56,8 @@ def read_deaths(names):
             else:
                 cause = killer or (row[6] if row[6] != "none" else "unknown")
             deaths.append({"at": at, "bot": row[1], "class": CLASSES.get(int(row[3]), row[3]), "level": int(float(row[4])),
-                           "zone": row[11], "doing": row[12], "cause": cause, "how": how})
+                           "zone": row[11], "doing": row[12], "cause": cause, "how": how,
+                           "attackers": int(row[10] or 0) + 1})
     return deaths, begins
 
 
@@ -117,6 +119,12 @@ def main():
     table("Zones", lambda d: d["zone"])
     table("Causes", lambda d: d["cause"])
     table("Out to do", lambda d: d["doing"])
+    # The count was always 0 in lines from before 2026-12-22 10:06.
+    counted = [d for d in deaths if d["at"] >= ATTACKERS_COUNTED]
+    if counted:
+        print("\nCreatures on the bot when it died")
+        for n, times in sorted(collections.Counter(d["attackers"] for d in counted).items()):
+            print(f"  {times:4}  {n}  ({times / len(counted):.0%})")
 
 
 if __name__ == "__main__":
