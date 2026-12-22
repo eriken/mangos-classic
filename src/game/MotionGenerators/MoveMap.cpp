@@ -366,7 +366,9 @@ namespace MMAP
         // allocate mesh query
         dtNavMeshQuery* query = dtAllocNavMeshQuery();
         MANGOS_ASSERT(query);
-        if (dtStatusFailed(query->init(mmap->navMesh, 1024)))
+        // How many nodes a search may open before it settles for the nearest point it found. A way that first leads away
+        // from its goal needs more: down to the rogue trainers of Darnassus, straight below the start, takes about 1200.
+        if (dtStatusFailed(query->init(mmap->navMesh, 2048)))
         {
             dtFreeNavMeshQuery(query);
             mmap->navMeshQueries.erase(queryItr);
