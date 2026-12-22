@@ -146,15 +146,17 @@ at a chosen level, which still needs its spells and skills.
 
 Potions are the bots' own since 2026-12-22: no free ones under the item cheat, nor healthstones and runes. They come from
 the auction house, where the core's AuctionHouseBot (`BUILD_AHBOT`, `singleplayer/config/ahbot.conf`, table `ahbot_items`)
-sells healing and mana potions and nothing else, in nobody's name. Arrows and bullets are
+sells healing and mana potions and nothing else, in nobody's name. A bot at an auction house fills up to 25
+(`ItemUsageValue::PotionsWanted`; with mana 15 and 10) with half of its spare money (beyond the first stack, what repairs, lessons and travel leave), keeps up to 30, and makes a trip for them only
+when it has none. `singleplayer/potions.py` sums up what they buy, drink and spend (`potions.csv`). Arrows and bullets are
 bought from vendors (hunters keep four stacks, rogues and warriors one); bandages are still free. Rogues and warriors
 learn a bow, gun or crossbow and buy one, to pull with; never throwing weapons.
 
-Before a bot on its own picks a fight, `PullRisk` (playerbots, strategy/values/PullRiskValue.cpp) estimates by the core's
-rules who else would come: more than one likely extra makes it prefer another mob, about two or more of its own level make
 Bots swim since 2026-12-22: `MoveSplineInit::Launch` lays a bot's path through deep water just under the surface (unless it ends
 well below), and `Unit::UpdateBotSwimming` tells the clients that it swims, which nothing else does for a bot.
 
+Before a bot on its own picks a fight, `PullRisk` (playerbots, strategy/values/PullRiskValue.cpp) estimates by the core's
+rules who else would come: more than one likely extra makes it prefer another mob, about two or more of its own level make
 it leave the mob alone. `singleplayer/fights.py` compares these estimates with what came (`fights.csv`). With company around, it pulls (strategy "solo pull",
 SoloPullValue.cpp plans it, SoloPullStrategy.cpp carries it out): it opens from afar or steps into the mob's sight, falls back
 to a quiet spot and fights there. fights.csv says how each pull went, or why there was none. For tests that
