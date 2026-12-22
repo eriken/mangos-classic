@@ -148,7 +148,16 @@ our_world_changes() {  # singleplayer/sql/world/*.sql, each of which can run mor
   done
 }
 
+our_character_changes() {  # singleplayer/sql/characters/*.sql, likewise
+  local f
+  for f in "$REPO"/singleplayer/sql/characters/*.sql; do
+    echo "Our characters change: $(basename "$f")"
+    as_mangos mysql classiccharacters < "$f"
+  done
+}
+
 "$COMMAND"
 our_world_changes
+our_character_changes
 # The bots' travel paths came back as playerbots ships them: the next server start works them out again.
 rm -f "$ROOT/server/data/.travel-paths-current"
