@@ -10,6 +10,12 @@
 			"_Info": "walkableClimb <= 8 else .go c 1000403 goes over the edge"
 		}
 	},
+	"1": {
+		"2713": {
+			"_Info": "Darnassus - the ramp down to the rogue trainers (.go c id 4163) is cut in two at 4",
+			"walkableClimb": 5.0
+		}
+	},
 	"429": {
         "3032": {
 			"_Info": "Dire Maul - .go c id 11496",

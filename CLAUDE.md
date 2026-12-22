@@ -77,6 +77,11 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   and `server.sh start` without it switches the key on for that start (about 80 s longer) and writes the marker.
   First done on 2026-12-21: inside Orgrimmar the stored paths went from 43% to 63% on road.
   After changing the road list: stop the server, `extract.sh --redo roads mmaps`, start.
+- One spot in the navigation meshes cut in two (bots stop short, `rndbot debug <bot> position path <map x y z>|<map x y z>`
+  says "No path found"): give its tile its own settings in `contrib/extractor_scripts/config.json` and rebuild only that tile,
+  about 3 s: `MoveMapGen <map> --tile Y,X` with the other options from `extract.sh`, in a scratch `--workdir` with links to
+  `server/data`'s folders and an empty `mmaps/`; then copy the `.mmtile` over with the server stopped. Bridges in `offmesh.txt`
+  don't work for bots: they are flagged as magma and steep ground too, which bots refuse.
 - `server.sh start` runs `configure.sh` first, so the config always matches our overrides. mangosd
   opens its port before it loads the world, so readiness is its `SERVER STARTUP TIME` log line: about
   100 s on the first start (the bots' equipment cache), about 16 s after. `stop` takes about 20 s while
