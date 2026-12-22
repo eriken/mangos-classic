@@ -71,6 +71,9 @@ namespace MMAP
         G3D::Array<int> liquidTris;
         G3D::Array<uint8> liquidType;
 
+        // What can be walked on of the bridges: nine floats a triangle, in Recast's order (see MapBuilder::markBridges)
+        G3D::Array<float> bridgeTris;
+
         // offmesh connection data
         G3D::Array<float> offMeshConnections;   // [p0y,p0z,p0x,p1y,p1z,p1x] - per connection
         G3D::Array<float> offMeshConnectionRads;

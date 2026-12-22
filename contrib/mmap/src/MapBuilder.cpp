@@ -25,7 +25,9 @@
 #include "DetourNavMeshBuilder.h"
 #include "DetourCommon.h"
 
+#include <algorithm>
 #include <climits>
+#include <cmath>
 #include <fstream>
 #include <future>
 
@@ -806,7 +808,8 @@ namespace MMAP
                 tileCfg.bmax[0] += tileCfg.borderSize * tileCfg.cs;
                 tileCfg.bmax[2] += tileCfg.borderSize * tileCfg.cs;
 
-                buildCommonTile(tileString, tile, tileCfg, tVerts, tVertCount, tTris, tTriCount, lVerts, lVertCount, lTris, lTriCount, lTriFlags, int32(mapID));
+                buildCommonTile(tileString, tile, tileCfg, tVerts, tVertCount, tTris, tTriCount, lVerts, lVertCount, lTris, lTriCount, lTriFlags, int32(mapID),
+                                &meshData.bridgeTris);
             }
         }
 
@@ -1069,8 +1072,45 @@ namespace MMAP
             }
     }
 
+    // Ground spans at the height of a bridge's deck: NAV_AREA_ROAD. What lies under the bridge is left as it is.
+    void MapBuilder::markBridges(G3D::Array<float> const& bridgeTris, rcCompactHeightfield& chf)
+    {
+        for (int t = 0; t + 9 <= bridgeTris.size(); t += 9)
+        {
+            float const* a = &bridgeTris[t];
+            float const* b = a + 3;
+            float const* c = a + 6;
+            float const area = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
+            if (std::fabs(area) < 0.0001f)
+                continue;
+
+            int const minX = std::max(0, int((std::min({ a[0], b[0], c[0] }) - chf.bmin[0]) / chf.cs));
+            int const maxX = std::min(chf.width - 1, int((std::max({ a[0], b[0], c[0] }) - chf.bmin[0]) / chf.cs));
+            int const minZ = std::max(0, int((std::min({ a[2], b[2], c[2] }) - chf.bmin[2]) / chf.cs));
+            int const maxZ = std::min(chf.height - 1, int((std::max({ a[2], b[2], c[2] }) - chf.bmin[2]) / chf.cs));
+
+            for (int z = minZ; z <= maxZ; ++z)
+                for (int x = minX; x <= maxX; ++x)
+                {
+                    float const px = chf.bmin[0] + (x + 0.5f) * chf.cs, pz = chf.bmin[2] + (z + 0.5f) * chf.cs;
+                    float const v = ((px - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (pz - a[2])) / area;
+                    float const w = ((b[0] - a[0]) * (pz - a[2]) - (px - a[0]) * (b[2] - a[2])) / area;
+                    float const margin = -0.05f;    // no gaps along the seams
+                    if (v < margin || w < margin || v + w > 1.0f - margin)
+                        continue;
+
+                    float const deck = a[1] + v * (b[1] - a[1]) + w * (c[1] - a[1]);
+                    rcCompactCell const& cell = chf.cells[x + z * chf.width];
+                    for (unsigned int i = cell.index; i < cell.index + cell.count; ++i)
+                        if (chf.areas[i] == NAV_AREA_GROUND && std::fabs(chf.bmin[1] + chf.spans[i].y * chf.ch - deck) < 1.0f)
+                            chf.areas[i] = NAV_AREA_ROAD;
+                }
+        }
+    }
+
     bool MapBuilder::buildCommonTile(const char* tileString, Tile& tile, rcConfig& tileCfg, float* tVerts, int tVertCount, int* tTris, int tTriCount, float* lVerts, int lVertCount,
-                                     int* lTris, int lTriCount, uint8* lTriFlags, int32 roadMapId)
+                                     int* lTris, int lTriCount, uint8* lTriFlags, int32 roadMapId,
+                                     G3D::Array<float> const* bridgeTris)
     {
         // Build heightfield for walkable area
         tile.solid = rcAllocHeightfield();
@@ -1120,6 +1160,8 @@ namespace MMAP
 
         if (roadMapId >= 0)
             markRoads(uint32(roadMapId), *tile.chf);
+        if (bridgeTris)
+            markBridges(*bridgeTris, *tile.chf);
 
         if (!rcBuildDistanceField(m_rcContext, *tile.chf))
         {

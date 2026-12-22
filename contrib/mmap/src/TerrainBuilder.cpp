@@ -26,6 +26,10 @@
 #include "ModelInstance.h"
 #include "Maps/GridMapDefines.h"
 
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+
 
 namespace MMAP
 {
@@ -600,6 +604,12 @@ namespace MMAP
                 // all M2s need to have triangle indices reversed
                 bool isM2 = instance.name.find(".m2") != instance.name.npos || instance.name.find(".M2") != instance.name.npos;
 
+                // Bridges by the name of their model; "bridge brick" and "bridge brazier" are only decoration.
+                std::string lowerName = instance.name;
+                std::transform(lowerName.begin(), lowerName.end(), lowerName.begin(), [](unsigned char c) { return char(std::tolower(c)); });
+                bool isBridge = lowerName.find("bridge") != std::string::npos &&
+                    lowerName.find("brick") == std::string::npos && lowerName.find("brazier") == std::string::npos;
+
                 // transform data
                 float scale = instance.iScale;
                 G3D::Matrix3 rotation = G3D::Matrix3::fromEulerAnglesXYZ(G3D::pi() * instance.iRot.z / -180.f, G3D::pi() * instance.iRot.x / -180.f, G3D::pi() * instance.iRot.y / -180.f);
@@ -623,6 +633,19 @@ namespace MMAP
 
                     copyVertices(transformedVertices, meshData.solidVerts);
                     copyIndices(tempTriangles, meshData.solidTris, offset, isM2);
+
+                    if (isBridge)
+                        for (MeshTriangle const& triangle : tempTriangles)
+                        {
+                            Vector3 const& a = transformedVertices[triangle.idx0];
+                            Vector3 const& b = transformedVertices[triangle.idx1];
+                            Vector3 const& c = transformedVertices[triangle.idx2];
+                            Vector3 normal = (b - a).cross(c - a);
+                            if (std::fabs(normal.z) < 0.6f * normal.magnitude())    // walls and rails
+                                continue;
+                            for (Vector3 const* v : { &a, &b, &c })
+                                meshData.bridgeTris.append(v->y, v->z, v->x);
+                        }
 
                     // now handle liquid data
                     if (liquid)

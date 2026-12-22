@@ -77,6 +77,10 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   and `server.sh start` without it switches the key on for that start (about 80 s longer) and writes the marker.
   First done on 2026-12-21: inside Orgrimmar the stored paths went from 43% to 63% on road.
   After changing the road list: stop the server, `extract.sh --redo roads mmaps`, start.
+  Bridges are models without road paint, so `MoveMapGen` marks the decks of models with "bridge" in the name as road
+  itself (`MapBuilder::markBridges`, 2026-12-22): before, the way through the gully under Brill's bridge was as cheap as
+  crossing it. A bot plans from the nearby travel node that makes the whole trip shortest, not from the nearest one, which
+  can lie behind it (`TravelNodeMap::getRoute`). Tests: `movement_bridge_*`.
 - One spot in the navigation meshes cut in two (bots stop short, `rndbot debug <bot> position path <map x y z>|<map x y z>`
   says "No path found"): give its tile its own settings in `contrib/extractor_scripts/config.json` and rebuild only that tile,
   about 3 s: `MoveMapGen <map> --tile Y,X` with the other options from `extract.sh`, in a scratch `--workdir` with links to

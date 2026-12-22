@@ -120,12 +120,16 @@ namespace MMAP
 
             void buildTile(uint32 mapID, uint32 tileX, uint32 tileY, dtNavMesh* navMesh, uint32 curTile, uint32 tileCount);
             bool buildCommonTile(const char* tileString, Tile& tile, rcConfig& tileCfg, float* tVerts, int tVertCount, int* tTris, int tTriCount, float* lVerts, int lVertCount,
-                                 int* lTris, int lTriCount, uint8* lTriFlags, int32 roadMapId = -1);
+                                 int* lTris, int lTriCount, uint8* lTriFlags, int32 roadMapId = -1,
+                                 G3D::Array<float> const* bridgeTris = nullptr);
 
             // Roads: <workdir>/roads/<map><row><column>.road, ROAD_GRID x ROAD_GRID bytes of road paint per grid tile,
             // written by ad_roads (contrib/extractor/roads.cpp). Ground spans on road become NAV_AREA_ROAD.
             uint8 roadAt(uint32 mapID, float x, float y);
             void markRoads(uint32 mapID, rcCompactHeightfield& chf);
+            // The decks of bridges are road too. A bridge is a model and has no road paint, so wading through the river
+            // beside it was as cheap as crossing it.
+            static void markBridges(G3D::Array<float> const& bridgeTris, rcCompactHeightfield& chf);
             std::map<uint32, std::shared_ptr<std::vector<uint8>>> m_roads;
             std::mutex m_roadsLock;
 
