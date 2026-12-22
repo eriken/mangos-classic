@@ -118,7 +118,7 @@ class Data:
             "SELECT c.guid, c.name, c.race, c.class, c.level, c.online, c.map, c.zone, a.username LIKE 'RNDBOT%%' AS bot,"
             " COUNT(*) OVER () AS found FROM classiccharacters.characters c"
             " LEFT JOIN classicrealmd.account a ON a.id = c.account"
-            " WHERE c.deleteDate IS NULL AND %s ORDER BY bot, c.online DESC, c.level DESC, c.name LIMIT %d"
+            " WHERE c.deleteDate IS NULL AND %s ORDER BY c.level DESC, bot, c.online DESC, c.name LIMIT %d"
             % (" AND ".join(where), LIMIT))
         return {"found": int(rows[0]["found"]) if rows else 0, "characters": [self.person(r) for r in rows]}
 
