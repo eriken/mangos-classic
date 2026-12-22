@@ -168,6 +168,9 @@ class PathFinder
         NavTerrainFlag getNavTerrain(float x, float y, float z) const;
         void createFilter();
         void updateFilter();
+#ifdef ENABLE_PLAYERBOTS
+        bool CanSwimStraight(Vector3 const& start, Vector3 const& dest) const;
+#endif
 
         // smooth path aux functions
         uint32 fixupCorridor(dtPolyRef* path, uint32 npath, uint32 maxPath,

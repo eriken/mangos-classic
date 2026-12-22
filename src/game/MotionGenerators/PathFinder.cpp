@@ -207,12 +207,41 @@ bool PathFinder::calculate(Vector3 const& start, Vector3 const& dest, bool force
             m_type = type;
         }
     }
+
+    // The mesh has holes in lakes and seas, where a bot found no way and hung in the water. A swimmer needs no ground: it
+    // goes straight to what it can see, with water all the way.
+    if (m_sourceUnit && m_sourceUnit->IsPlayer() && static_cast<Player const*>(m_sourceUnit)->GetPlayerbotAI() &&
+            (m_type & PATHFIND_NOPATH) && CanSwimStraight(start, dest))
+    {
+        clear();
+        setEndPosition(dest);
+        BuildShortcut();
+        m_type = PathType(PATHFIND_NORMAL | PATHFIND_NOT_USING_PATH);
+    }
 #endif
 
     return true;
 }
 
 #ifdef ENABLE_PLAYERBOTS
+bool PathFinder::CanSwimStraight(Vector3 const& start, Vector3 const& dest) const
+{
+    if (m_sourceUnit->GetTransport())
+        return false;
+
+    TerrainInfo const* terrain = m_sourceUnit->GetTerrain();
+    Vector3 const way = dest - start;
+    int const steps = std::max(1, int(way.length() / 3.0f));
+    for (int i = 0; i <= steps; ++i)
+    {
+        Vector3 const p = start + way * (float(i) / steps);
+        if (!terrain->IsInWater(p.x, p.y, p.z))
+            return false;
+    }
+
+    return m_sourceUnit->GetMap()->IsInLineOfSight(start.x, start.y, start.z + 1.0f, dest.x, dest.y, dest.z + 1.0f, true);
+}
+
 void PathFinder::setArea(uint32 mapId, float x, float y, float z, uint32 area, float range)
 {
     if (!MaNGOS::IsValidMapCoord(x, y, z))
