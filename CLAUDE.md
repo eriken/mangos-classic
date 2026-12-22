@@ -150,6 +150,11 @@ sells healing and mana potions and nothing else, in nobody's name. Arrows and bu
 bought from vendors (hunters keep four stacks, rogues and warriors one); bandages are still free. Rogues and warriors
 learn a bow, gun or crossbow and buy one, to pull with; never throwing weapons.
 
+Before a bot on its own picks a fight, `PullRisk` (playerbots, strategy/values/PullRiskValue.cpp) estimates by the core's
+rules who else would come: more than one likely extra makes it prefer another mob, about two or more of its own level make
+it leave the mob alone. `singleplayer/fights.py` compares these estimates with what came (`fights.csv`). For tests that
+need level, empty ground: map 1, -6360 -3960 -58.5 (Shimmering Flats), nothing within 95 yards.
+
 ## Bot tests
 
 playerbots ships a test framework (`playerbot/strategy/tests/`) that runs scripted scenarios with
