@@ -144,6 +144,11 @@ world bots and makes a fresh set, `--add` makes only the ones missing from the l
 their test. With random levels off `PlayerbotFactory::Randomize` does nothing except for a bot created
 at a chosen level, which still needs its spells and skills.
 
+Potions are the bots' own since 2026-12-22: no free ones under the item cheat, nor healthstones and runes. They come from
+the auction house, where the core's AuctionHouseBot (`BUILD_AHBOT`, `singleplayer/config/ahbot.conf`, table `ahbot_items`)
+sells healing and mana potions and nothing else, in nobody's name. Bandages and arrows are still free. Rogues and warriors
+learn a bow, gun or crossbow and buy one, to pull with; never throwing weapons.
+
 ## Bot tests
 
 playerbots ships a test framework (`playerbot/strategy/tests/`) that runs scripted scenarios with
