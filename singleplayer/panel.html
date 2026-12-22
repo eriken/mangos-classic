@@ -488,9 +488,12 @@ const SIDES = { left: [[0, "Head"], [1, "Neck"], [2, "Shoulder"], [14, "Chest"],
   right: [[9, "Hands"], [5, "Waist"], [6, "Legs"], [7, "Feet"], [10, "Finger"], [11, "Finger"], [12, "Trinket"], [13, "Trinket"]],
   hands: [[15, "MainHand"], [16, "SecondaryHand"], [17, "Ranged"]] };
 let stopModel = null, modelTurn = 0;
-function leaveModel() { modelTurn++; stopModel?.(); stopModel = null; }
+let dressed = { key: "", node: null };  // the plate on show: one whose character wears the same keeps its turning model
+function leaveModel() { modelTurn++; stopModel?.(); stopModel = null; dressed = { key: "", node: null }; }
 
 function plate(c) {
+  const key = JSON.stringify([c.id, c.look, c.worn]);
+  if (key === dressed.key) return dressed.node;
   const dolls = el("div", { className: "dolls" }), scene = el("div", { className: "scene" });
   const canvas = el("canvas", { tabIndex: 0 });
   canvas.setAttribute("role", "img");
@@ -509,7 +512,9 @@ function plate(c) {
     const stop = await a.show(canvas, c.look);
     if (mine === modelTurn) stopModel = stop; else stop();
   }).catch(e => { console.error(e); canvas.replaceWith(el("p", { className: "no-model dim" }, "The 3D character can’t be shown. It needs the game client’s files; see the top of singleplayer/panel.py.")); });
-  return el("div", { className: "plate" }, scene, dolls);
+  const node = el("div", { className: "plate" }, scene, dolls);
+  dressed = { key, node };
+  return node;
 }
 
 function characterSheet(c) {
@@ -524,7 +529,7 @@ function characterSheet(c) {
       el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place].filter(Boolean).join(", "),
         c.online && state?.server.status === "running" && el("button", { style: "margin-left:8px", title: "Spectate this character in benilla", onclick: () => watch(c.name) }, "Watch")),
       el("p", { className: "sub" }, `${money(c.money)}, played ${played(c.played)}`))), plate(c));
-  if (c.online) sheet.append(el("p", { className: "sub", style: "margin-top:8px" }, "The server saves online characters now and then, so this can be some minutes old."));
+  if (c.online) sheet.append(el("p", { className: "sub", style: "margin-top:8px" }, "The server saves online characters every half minute."));
   const stats = el("div", { className: "columns" });
   for (const k of c.stats) stats.append(el("div", {}, el("h3", {}, k.kind), table(k.stats.map(s => [el("td", {}, s.name),
     el("td", { className: "num" }, s.gear > 0 && el("span", { className: "up" }, `+${s.gear} gear  `), s.value.toLocaleString("en"))]))));
@@ -542,26 +547,30 @@ function characterSheet(c) {
   return sheet;
 }
 
-const turn = { characters: 0 };
+const turn = { characters: 0 }, listed = {};
 async function browse(kind) {
   const mine = ++turn[kind], k = kinds[kind], query = $(kind + "-query").value;
   try {
     const r = await api(k.path() + encodeURIComponent(query));
-    if (mine !== turn[kind]) return;
+    if (mine !== turn[kind] || listed[kind] === JSON.stringify(r)) return;
+    listed[kind] = JSON.stringify(r);
+    const focused = document.activeElement?.matches?.("a.pick") ? document.activeElement.hash : "";
     $(kind + "-found").textContent = !r.found ? k.none : r.found > r[kind].length ? `${r.found.toLocaleString("en")} found; the first ${r[kind].length} are shown.` : `${r.found} found`;
     $(kind + "-list").hidden = !r.found;
     $(kind + "-list").replaceChildren(...r[kind].map(x => el("a", { className: "pick", href: `#${kind}/${x.id}` }, ...k.row(x))));
     mark();
-  } catch (e) { $(kind + "-found").textContent = e.message; }
+    if (focused) [...document.querySelectorAll("a.pick")].find(a => a.hash === focused)?.focus({ preventScroll: true });
+  } catch (e) { listed[kind] = ""; $(kind + "-found").textContent = e.message; }
 }
 function mark() {
   for (const a of document.querySelectorAll("a.pick")) a.toggleAttribute("aria-current", a.hash === current);
 }
-let looked = 0, current = "";  // current: the link to the opened character
+let looked = 0, current = "", seen = "";  // current: the link to the opened character; seen: what its sheet shows
 async function route() {
   const [page, id] = location.hash.slice(1).split("/"), kind = kinds[page] ? page : "tests", mine = ++looked;
   hideTip();
   leaveModel();
+  current = seen = "";
   const shown = page === "metrics" ? "metrics" : kind;
   for (const name of ["tests", "characters", "metrics"]) $("page-" + name).hidden = name !== shown;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + shown ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
@@ -579,9 +588,24 @@ async function route() {
     current = `#${kind}/${data.id}`;  // the link may have had a name
     mark();
     sheet.replaceChildren(kinds[kind].sheet(data));
+    seen = JSON.stringify(data);
   } catch (e) { if (mine === looked) sheet.replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); }
   if (sheet.getBoundingClientRect().top > innerHeight * .7 || sheet.getBoundingClientRect().top < 0) sheet.scrollIntoView();
 }
+// The list and the opened character again every 15 seconds. Not while a tooltip is open or text is selected in it.
+setInterval(async () => {
+  if (document.hidden || $("page-characters").hidden) return;
+  browse("characters");
+  const sheet = $("characters-sheet"), id = current.split("/")[1], mine = looked;
+  if (!id || !seen) return;
+  try {
+    const data = await api(`/api/characters/${id}`);
+    const busy = () => !$("tip").hidden || (!getSelection().isCollapsed && sheet.contains(getSelection().anchorNode));
+    if (mine !== looked || busy() || seen === JSON.stringify(data)) return;
+    sheet.replaceChildren(kinds.characters.sheet(data));
+    seen = JSON.stringify(data);
+  } catch { /* the server or the panel is restarting: the next round shows it */ }
+}, 15000);
 const pause = {};
 for (const kind of Object.keys(kinds)) $(kind + "-query").oninput = () => { clearTimeout(pause[kind]); pause[kind] = setTimeout(browse, 200, kind); };
 for (const id of ["who", "faction", "race", "class"]) $(id).onchange = () => browse("characters");
