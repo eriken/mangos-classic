@@ -152,7 +152,7 @@ when it has none. `singleplayer/potions.py` sums up what they buy, drink and spe
 bought from vendors (hunters keep four stacks, rogues and warriors one); bandages are still free. Rogues and warriors
 learn a bow, gun or crossbow and buy one, to pull with; never throwing weapons.
 
-A PvE realm since 2026-12-22, and nobody offers the quests marked PvP (`Type` 41): `singleplayer/sql/world/no_pvp_quests.sql`.
+A PvE realm since 2026-12-22, and nobody offers quests marked PvP (`Type` 41) or for a battleground: `singleplayer/sql/world/no_pvp_quests.sql`.
 
 Bots swim since 2026-12-22: `MoveSplineInit::Launch` lays a bot's path through deep water just under the surface (unless it ends
 well below), and `Unit::UpdateBotSwimming` tells the clients that it swims, which nothing else does for a bot.
