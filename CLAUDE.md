@@ -152,8 +152,10 @@ learn a bow, gun or crossbow and buy one, to pull with; never throwing weapons.
 
 Before a bot on its own picks a fight, `PullRisk` (playerbots, strategy/values/PullRiskValue.cpp) estimates by the core's
 rules who else would come: more than one likely extra makes it prefer another mob, about two or more of its own level make
-it leave the mob alone. `singleplayer/fights.py` compares these estimates with what came (`fights.csv`). For tests that
-need level, empty ground: map 1, -6360 -3960 -58.5 (Shimmering Flats), nothing within 95 yards.
+it leave the mob alone. `singleplayer/fights.py` compares these estimates with what came (`fights.csv`). With company around, it pulls (strategy "solo pull",
+SoloPullValue.cpp plans it, SoloPullStrategy.cpp carries it out): it opens from afar or steps into the mob's sight, falls back
+to a quiet spot and fights there. fights.csv says how each pull went, or why there was none. For tests that
+need level, empty ground: map 1, -6360 -3960 -58.5 (Shimmering Flats), nothing within 95 yards. Run tests that share a spot one at a time.
 
 ## Bot tests
 
