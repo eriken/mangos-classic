@@ -11241,6 +11241,9 @@ void Unit::UpdateSplinePosition(bool relocateOnly)
     }
 
     RelocateOnMap(pos);
+#ifdef ENABLE_PLAYERBOTS
+    UpdateBotSwimming();
+#endif
 }
 
 void Unit::RelocateOnMap(Position const& pos)
@@ -12622,6 +12625,37 @@ void Unit::SetSwim(bool enable)
     data << GetPackGUID();
     SendMessageToSet(data, true);
 }
+
+#ifdef ENABLE_PLAYERBOTS
+void Unit::UpdateBotSwimming()
+{
+    if (!IsPlayer() || static_cast<Player*>(this)->isRealPlayer() || !IsInWorld())
+        return;
+
+    bool const swims = m_movementInfo.HasMovementFlag(MOVEFLAG_SWIMMING);
+    bool swim = false;
+    if (!GetTransport() && !IsTaxiFlying() && !HasAuraType(SPELL_AURA_WATER_WALK))
+    {
+        // As the client does it: with the water over three quarters of its height a character swims
+        float const depth = GetCollisionHeight() * (swims ? 0.7f : 0.75f);
+        GridMapLiquidData liquid;
+        swim = GetTerrain()->getLiquidStatus(GetPositionX(), GetPositionY(), GetPositionZ(), MAP_LIQUID_TYPE_WATER | MAP_LIQUID_TYPE_OCEAN, &liquid) != LIQUID_MAP_NO_WATER &&
+            liquid.level - liquid.depth_level > depth && liquid.level - GetPositionZ() > depth;
+    }
+
+    if (swim == swims)
+        return;
+
+    if (swim)
+        m_movementInfo.AddMovementFlag(MOVEFLAG_SWIMMING);
+    else
+        m_movementInfo.RemoveMovementFlag(MOVEFLAG_SWIMMING);
+
+    WorldPacket data(swim ? SMSG_SPLINE_MOVE_START_SWIM : SMSG_SPLINE_MOVE_STOP_SWIM);
+    data << GetPackGUID();
+    SendMessageToAllWhoSeeMeMove(data, ObjectGuid());
+}
+#endif
 
 void Unit::SetCanFly(bool enable)
 {

@@ -127,6 +127,90 @@ namespace Movement
 
         return true;
     }
+
+    // Lets a bot swim: its paths go along the bottom of the water, or over it from bank to bank. Where the water is deep
+    // the path now goes just under the surface, as people swim, unless it ends well below it. Returns how much of
+    // the path is swum, 0 to 1.
+    static float SwimThroughWater(Unit const& unit, PointsArray& path)
+    {
+        TerrainInfo const* terrain = unit.GetTerrain();
+        if (!terrain || path.size() < 2)
+            return 0.0f;
+
+        float const rest = unit.GetSwimDepth();
+        // Water further down than this is not what the bot is about to swim in: it is on its way through the air.
+        float const above = 10.0f;
+        auto isDeep = [&](Vector3 const& p, GridMapLiquidData& liquid)
+        {
+            return terrain->getLiquidStatus(p.x, p.y, p.z, MAP_LIQUID_TYPE_WATER | MAP_LIQUID_TYPE_OCEAN, &liquid) != LIQUID_MAP_NO_WATER &&
+                liquid.level - liquid.depth_level > rest && p.z - liquid.level < above;
+        };
+
+        GridMapLiquidData liquid;
+        bool const dives = isDeep(path.back(), liquid) && liquid.level - path.back().z > rest + 1.5f;
+
+        PointsArray result;
+        result.push_back(path[0]);
+        Vector3 sample;
+        bool hasSample = false;
+        float swum = 0.0f;
+        float length = 0.0f;
+        Vector3 last = path[0];
+
+        // Samples on a straight line are left out
+        auto add = [&](Vector3 const& p, bool keep)
+        {
+            if (hasSample)
+            {
+                Vector3 const& from = result.back();
+                float const whole = (Vector3(p.x, p.y, 0.0f) - Vector3(from.x, from.y, 0.0f)).length();
+                float const part = (Vector3(sample.x, sample.y, 0.0f) - Vector3(from.x, from.y, 0.0f)).length();
+                float const z = whole > 0.01f ? from.z + (p.z - from.z) * part / whole : p.z;
+                if (std::fabs(z - sample.z) > 0.15f)
+                    result.push_back(sample);
+            }
+
+            hasSample = !keep;
+            if (keep)
+                result.push_back(p);
+            else
+                sample = p;
+        };
+
+        for (size_t i = 1; i < path.size(); ++i)
+        {
+            Vector3 const step = path[i] - path[i - 1];
+            int const count = std::max(1, int(std::ceil(step.length() / 4.0f)));
+            for (int n = 1; n <= count; ++n)
+            {
+                Vector3 p = path[i - 1] + step * (float(n) / count);
+                bool const isEnd = n == count && i + 1 == path.size();
+                bool const deep = isDeep(p, liquid);
+                if (deep)
+                {
+                    float const surface = liquid.level - rest;
+                    p.z = dives ? std::min(p.z, surface) : surface;
+                    // From the bottom it comes up at an angle
+                    if (!isEnd)
+                        p.z = std::min(p.z, last.z + (Vector3(p.x, p.y, 0.0f) - Vector3(last.x, last.y, 0.0f)).length());
+                    p.z = std::max(p.z, liquid.depth_level);
+                }
+
+                float const distance = (p - last).length();
+                length += distance;
+                if (deep)
+                    swum += distance;
+                last = p;
+                add(p, n == count);
+            }
+        }
+
+        if (swum <= 0.0f)
+            return 0.0f;
+
+        path = result;
+        return swum / length;
+    }
 #endif
 
     int32 MoveSplineInit::Launch()
@@ -185,6 +269,7 @@ namespace Movement
 
         moveFlags |= (MOVEFLAG_SPLINE_ENABLED | MOVEFLAG_FORWARD);
 
+        bool const ownSpeed = args.velocity == 0.f;
         if (args.velocity == 0.f) // ignore swim speed and flight speed because its not used in generic scripting - always possible to override
         {
             args.velocity = unit.GetSpeed(MovementInfo::GetSpeedType(MovementFlags(moveFlags & ~(MOVEFLAG_LEVITATING | MOVEFLAG_SWIMMING))));
@@ -197,6 +282,12 @@ namespace Movement
         {
             if (!StopBeforeLava(unit, args.path))
                 return 0;
+
+            // A spline has one speed, so one that is partly swum gets what makes it take the right time
+            float const swum = args.flags.cyclic || unit.HasAuraType(SPELL_AURA_WATER_WALK) ? 0.0f : SwimThroughWater(unit, args.path);
+            float const swimSpeed = unit.GetSpeed(MOVE_SWIM);
+            if (ownSpeed && swum > 0.0f && swimSpeed > 0.0f && args.velocity > swimSpeed)
+                args.velocity = 1.0f / ((1.0f - swum) / args.velocity + swum / swimSpeed);
         }
 #endif
 

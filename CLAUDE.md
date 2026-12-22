@@ -152,6 +152,9 @@ learn a bow, gun or crossbow and buy one, to pull with; never throwing weapons.
 
 Before a bot on its own picks a fight, `PullRisk` (playerbots, strategy/values/PullRiskValue.cpp) estimates by the core's
 rules who else would come: more than one likely extra makes it prefer another mob, about two or more of its own level make
+Bots swim since 2026-12-22: `MoveSplineInit::Launch` lays a bot's path through deep water just under the surface (unless it ends
+well below), and `Unit::UpdateBotSwimming` tells the clients that it swims, which nothing else does for a bot.
+
 it leave the mob alone. `singleplayer/fights.py` compares these estimates with what came (`fights.csv`). With company around, it pulls (strategy "solo pull",
 SoloPullValue.cpp plans it, SoloPullStrategy.cpp carries it out): it opens from afar or steps into the mob's sight, falls back
 to a quiet spot and fights there. fights.csv says how each pull went, or why there was none. For tests that

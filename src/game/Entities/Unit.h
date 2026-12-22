@@ -1811,6 +1811,12 @@ class Unit : public WorldObject
 
         void SetLevitate(bool enabled);
         void SetSwim(bool enabled);
+        // How far below the surface the feet of a swimmer are
+        float GetSwimDepth() const { return GetCollisionHeight() * 0.8f; }
+#ifdef ENABLE_PLAYERBOTS
+        // A bot has no client to say that it swims: this looks at the water and tells those who see it.
+        void UpdateBotSwimming();
+#endif
         void SetCanFly(bool enabled);
         void SetFeatherFall(bool enabled);
         void SetHover(bool enabled);
