@@ -6491,7 +6491,7 @@ bool Spell::IgnoreItemRequirements() const
     if (m_caster->IsPlayer())
     {
         PlayerbotAI* bot = ((Player*)m_caster)->GetPlayerbotAI();
-        if (bot && bot->HasSpellItems(m_spellInfo->Id, GetCastItem()))
+        if (bot && !bot->PaysReagents(m_spellInfo) && bot->HasSpellItems(m_spellInfo->Id, GetCastItem()))
         {
             return true;
         }
