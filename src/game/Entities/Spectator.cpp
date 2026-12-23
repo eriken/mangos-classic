@@ -229,6 +229,10 @@ void Player::UpdateSpectating(uint32 diff)
     if (GetLevel() != target->GetLevel())
         SetLevel(target->GetLevel());
 
+    // Nobody is sent the experience of another: the body shows the target's as its own.
+    SetUInt32Value(PLAYER_XP, target->GetUInt32Value(PLAYER_XP));
+    SetUInt32Value(PLAYER_NEXT_LEVEL_XP, target->GetUInt32Value(PLAYER_NEXT_LEVEL_XP));
+
     bool const otherMap = GetMap() != target->GetMap();
     if (otherMap || !IsWithinDistInMap(target, SPECTATE_BODY_DISTANCE))
     {

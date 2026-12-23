@@ -1,5 +1,6 @@
 -- The server sends a spectator the watched group as its own raid, and the name of the one the camera follows
--- as an addon message with the prefix "Spectate" (Spectator.cpp). Nothing here is the player's own.
+-- as an addon message with the prefix "Spectate" (Spectator.cpp). Nothing here is the player's own, only the experience
+-- of the one the camera follows is sent as if it were.
 
 local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local AURAS = 8
@@ -92,8 +93,13 @@ local function Cell(index)
     cell.power:SetPoint("TOPRIGHT", cell.health, "BOTTOMRIGHT", 0, -2)
     cell.power.text = Text(cell.power, 9, "CENTER")
     cell.power.text:SetPoint("CENTER", cell.power, "CENTER", 0, 0)
+    cell.xp = Bar(cell, 8)
+    cell.xp:SetPoint("TOPLEFT", cell.power, "BOTTOMLEFT", 0, -2)
+    cell.xp:SetPoint("TOPRIGHT", cell.power, "BOTTOMRIGHT", 0, -2)
+    cell.xp:SetStatusBarColor(0.58, 0, 0.55)
+    cell.xp.text = Text(cell.xp, 9, "CENTER")
+    cell.xp.text:SetPoint("CENTER", cell.xp, "CENTER", 0, 0)
     cell.target = Text(cell, 10)
-    cell.target:SetPoint("TOPLEFT", cell.power, "BOTTOMLEFT", 0, -3)
     cell.auras = {}
     for i = 1, AURAS do
         local icon = cell:CreateTexture(nil, "ARTWORK")
@@ -108,7 +114,7 @@ end
 
 -- A party has room for everything; a raid gets one column for each of its groups
 local function Place(cell, index, raid, column, row)
-    local width, height = 200, 88
+    local width, height = 200, 98
     cell:ClearAllPoints()
     if raid then
         width, height = 112, 42
@@ -146,6 +152,23 @@ local function SetHealth(bar, unit)
     return health, most
 end
 
+-- Only known of the one the camera follows, and of no use at the highest level
+local function SetExperience(cell, name)
+    local most = UnitXPMax("player")
+    local bar = cell.xp
+    if cell.raid or name ~= watched or not most or most <= 0 or UnitLevel("player") >= 60 then
+        bar:Hide()
+        cell.target:SetPoint("TOPLEFT", cell.power, "BOTTOMLEFT", 0, -3)
+        return
+    end
+    local xp = UnitXP("player")
+    bar:SetMinMaxValues(0, most)
+    bar:SetValue(xp)
+    bar.text:SetText(xp .. " / " .. most .. "  (" .. math.floor(100 * xp / most) .. "%)")
+    bar:Show()
+    cell.target:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -3)
+end
+
 local function Fill(cell, unit)
     local _, class = UnitClass(unit)
     local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] or { r = 1, g = 1, b = 1 }
@@ -160,6 +183,8 @@ local function Fill(cell, unit)
     cell.health.text:SetText(state or not cell.raid and health .. " / " .. most or "")
     SetPower(cell.power, unit)
     cell.power.text:SetText(not cell.raid and UnitManaMax(unit) > 0 and UnitMana(unit) or "")
+
+    SetExperience(cell, name)
 
     local target = unit .. "target"
     cell.target:SetText(not cell.raid and UnitExists(target) and "> " .. (UnitName(target) or "") or "")
