@@ -1085,6 +1085,12 @@ uint32 Player::GetBreath() const
     return GetWaterBreathingInterval();
 }
 
+uint32 Player::GetFatigueLeft() const
+{
+    MirrorTimer const& timer = m_mirrorTimers[MirrorTimer::FATIGUE];
+    return timer.IsActive() ? timer.GetRemaining() : GetMirrorTimerMaxDuration(MirrorTimer::FATIGUE);
+}
+
 uint32 Player::GetBreathLeft() const
 {
     MirrorTimer const& timer = m_mirrorTimers[MirrorTimer::BREATH];
