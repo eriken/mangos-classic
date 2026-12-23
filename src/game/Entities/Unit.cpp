@@ -12632,6 +12632,9 @@ void Unit::UpdateBotSwimming()
     if (!IsPlayer() || static_cast<Player*>(this)->isRealPlayer() || !IsInWorld())
         return;
 
+    // Otherwise only looked at as it moves: one that arrives deep down and stays there would not need air
+    static_cast<Player*>(this)->UpdateTerainEnvironmentFlags(GetMap(), GetPositionX(), GetPositionY(), GetPositionZ());
+
     bool const swims = m_movementInfo.HasMovementFlag(MOVEFLAG_SWIMMING);
     bool swim = false;
     if (!GetTransport() && !IsTaxiFlying() && !HasAuraType(SPELL_AURA_WATER_WALK))

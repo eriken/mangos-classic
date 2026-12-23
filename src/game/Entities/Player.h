@@ -2031,6 +2031,9 @@ class Player : public Unit
 
         inline uint32 GetWaterBreathingInterval() const;
         void SetWaterBreathingIntervalMultiplier(float multiplier);
+        // In ms, for bots: how long it can stay under water in all (0: as long as it likes), and how much of that is left.
+        uint32 GetBreath() const;
+        uint32 GetBreathLeft() const;
 
         void SendMirrorTimers(bool forced = false);
 

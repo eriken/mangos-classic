@@ -1080,6 +1080,17 @@ uint32 Player::GetWaterBreathingInterval() const
     return uint32(sWorld.getConfig(CONFIG_UINT32_MIRRORTIMER_BREATH_MAX) * IN_MILLISECONDS * m_environmentBreathingMultiplier);
 }
 
+uint32 Player::GetBreath() const
+{
+    return GetWaterBreathingInterval();
+}
+
+uint32 Player::GetBreathLeft() const
+{
+    MirrorTimer const& timer = m_mirrorTimers[MirrorTimer::BREATH];
+    return timer.IsActive() ? std::min(timer.GetRemaining(), GetBreath()) : GetBreath();
+}
+
 void Player::SetWaterBreathingIntervalMultiplier(float multiplier)
 {
     m_environmentBreathingMultiplier = multiplier;
