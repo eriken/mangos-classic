@@ -1120,8 +1120,8 @@ void PathFinder::createFilter()
 
             m_filter.setAreaCost(9, 20.0f);  //Water
             // Roads, where the map has them (NAV_AREA_ROAD): bots keep to them as people do, and leave them when
-            // that saves more than a third of the way.
-            m_filter.setAreaCost(NAV_AREA_GROUND, 1.5f);
+            // that saves more than half of the way (a third until 2026-12-23, when a third of their walks was on road).
+            m_filter.setAreaCost(NAV_AREA_GROUND, 2.0f);
             m_filter.setAreaCost(NAV_AREA_ROAD, 1.0f);
             m_filter.setAreaCost(12, 5.0f);  //Mob proximity
             m_filter.setAreaCost(13, 20.0f); //Mob aggro

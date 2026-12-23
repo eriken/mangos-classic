@@ -69,7 +69,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   ground is road. It counts terrain painted with a texture in `singleplayer/roads.txt`, building floors (city
   streets) with one, and 5-yard corridors along the patrol routes of friendly creatures (`singleplayer/road-patrols.py`;
   most of Orgrimmar is not painted as road). `MoveMapGen` marks ground there as `NAV_AREA_ROAD` (7), flagged as
-  ordinary ground, so only a filter that prices areas sees it: bots pay 1.5 for other ground (`PathFinder::createFilter`).
+  ordinary ground, so only a filter that prices areas sees it: bots pay 2 for other ground (`PathFinder::createFilter`; 1.5 until
+  2026-12-23).
   Walks beyond a bot's sight distance (60 yards) follow the travel-node paths stored in `ai_playerbot_travelnode_path`
   (world database). `AiPlayerbot.RepathTravelNodes = 1` (our playerbots change) works them out again on the current
   meshes at that start and saves them, keeping nodes and links. It happens by itself: `db.sh` (which reloads the
