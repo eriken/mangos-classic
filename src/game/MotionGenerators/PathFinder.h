@@ -102,6 +102,7 @@ class PathFinder
         uint32 getArea(uint32 mapId, float x, float y, float z);
         unsigned short getFlags(uint32 mapId, float x, float y, float z);
         void setAreaCost(uint32 area = 1, float cost = 0.0f);
+        void setLongSearch(bool longSearch); // plan a long way in one go; takes several times as long
 #endif
 
     private:
@@ -131,6 +132,7 @@ class PathFinder
         uint32                  m_defaultMapId;
 #ifdef ENABLE_PLAYERBOTS
         uint32                  m_defaultInstanceId;
+        bool                    m_longSearch = false;
 #endif
 
         bool                    m_ignoreNormalization;

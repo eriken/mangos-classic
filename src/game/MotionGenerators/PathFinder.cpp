@@ -78,6 +78,40 @@ PathFinder::~PathFinder()
     DEBUG_FILTER_LOG(LOG_FILTER_PATHFINDING, "++ PathFinder::~PathInfo() for %u \n", m_sourceUnit->GetGUIDLow());
 }
 
+#ifdef ENABLE_PLAYERBOTS
+// A search with room for a long way in one go. With the usual size a bot plans such a way in pieces, each headed for the goal,
+// and misses the road that starts a little to the side.
+static dtNavMeshQuery const* GetLongNavMeshQuery(dtNavMesh const* navMesh)
+{
+    struct LongQuery
+    {
+        dtNavMeshQuery* query = dtAllocNavMeshQuery();
+        dtNavMesh const* navMesh = nullptr;
+        ~LongQuery() { dtFreeNavMeshQuery(query); }
+    };
+    thread_local LongQuery longQuery;
+
+    if (longQuery.navMesh != navMesh)
+    {
+        longQuery.navMesh = nullptr;
+        if (dtStatusFailed(longQuery.query->init(navMesh, 65535)))
+            return nullptr;
+        longQuery.navMesh = navMesh;
+    }
+
+    return longQuery.query;
+}
+
+void PathFinder::setLongSearch(bool longSearch)
+{
+    m_longSearch = longSearch;
+    m_pointPathLimit = longSearch ? 2048 : MAX_POINT_PATH_LENGTH;
+    if (m_pathPolyRefs.size() < m_pointPathLimit)
+        m_pathPolyRefs.resize(m_pointPathLimit);
+    clear();
+}
+#endif
+
 void PathFinder::SetCurrentNavMesh()
 {
     if (m_sourceUnit && MMAP::MMapFactory::IsPathfindingEnabled(m_sourceUnit->GetMapId(), m_sourceUnit))
@@ -106,6 +140,10 @@ void PathFinder::SetCurrentNavMesh()
         if (m_navMeshQuery)
             m_navMesh = m_navMeshQuery->getAttachedNavMesh();
     }
+
+    if (m_longSearch && m_navMesh && !(m_sourceUnit && m_sourceUnit->GetTransport()))
+        if (dtNavMeshQuery const* longQuery = GetLongNavMeshQuery(m_navMesh))
+            m_navMeshQuery = longQuery;
 #endif
 }
 

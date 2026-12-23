@@ -71,8 +71,9 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   most of Orgrimmar is not painted as road). `MoveMapGen` marks ground there as `NAV_AREA_ROAD` (7), flagged as
   ordinary ground, so only a filter that prices areas sees it: bots pay 2 for other ground (`PathFinder::createFilter`; 1.5 until
   2026-12-23).
-  Walks beyond a bot's sight distance (60 yards) follow the travel-node paths stored in `ai_playerbot_travelnode_path`
-  (world database). `AiPlayerbot.RepathTravelNodes = 1` (our playerbots change) works them out again on the current
+  A walk of 60 to 1500 yards is planned in one go on the mesh (`PathFinder::setLongSearch`, `WorldPosition::getPathFromPath`),
+  a longer one in pieces; where that doesn't arrive, bots follow the travel-node paths stored in
+  `ai_playerbot_travelnode_path` (world database). `AiPlayerbot.RepathTravelNodes = 1` (our playerbots change) works them out again on the current
   meshes at that start and saves them, keeping nodes and links. It happens by itself: `db.sh` (which reloads the
   paths from playerbots' SQL) and `extract.sh`'s mmaps stage remove the marker `server/data/.travel-paths-current`,
   and `server.sh start` without it switches the key on for that start (about 80 s longer) and writes the marker.
