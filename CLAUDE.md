@@ -80,6 +80,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   Ground within reach of guards and townsfolk hostile to one faction only has areas of its own (`HeldGround`, 14 to 17, set when
   a tile loads, 2026-12-23): a living bot of the other faction pays 10 for it and goes around, for all others it is ordinary
   ground or road. Tests: `movement_around_enemy_town`, `movement_through_own_town`.
+  A stored route is chosen by travel time, flights and boats included; then its stretches on foot are chosen again with yards off
+  the road counting double (`TravelNodeMap::preferRoads`, 2026-12-23).
   First done on 2026-12-21: inside Orgrimmar the stored paths went from 43% to 63% on road.
   After changing the road list: stop the server, `extract.sh --redo roads mmaps`, start.
   Bridges are models without road paint, so `MoveMapGen` marks the decks of models with "bridge" in the name as road
