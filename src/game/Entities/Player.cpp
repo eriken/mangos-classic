@@ -20074,6 +20074,16 @@ void Player::HandleFall(MovementInfo const& movementInfo)
     }
 }
 
+uint32 Player::GetFallDamage(float landingZ) const
+{
+    float const fall = m_lastFallZ - landingZ;
+    if (fall < 14.57f || HasAuraType(SPELL_AURA_HOVER) || HasAuraType(SPELL_AURA_FEATHER_FALL))
+        return 0;
+
+    float const share = 0.018f * (fall - GetTotalAuraModifier(SPELL_AURA_SAFE_FALL)) - 0.2426f;
+    return share > 0 ? uint32(share * GetMaxHealth() * sWorld.getConfig(CONFIG_FLOAT_RATE_DAMAGE_FALL)) : 0;
+}
+
 void Player::LearnTalent(uint32 talentId, uint32 talentRank)
 {
     uint32 CurTalentPoints = GetFreeTalentPoints();

@@ -137,7 +137,9 @@ namespace Movement
         if (!terrain || path.size() < 2)
             return 0.0f;
 
-        float const rest = unit.GetSwimDepth();
+        // With Water Walking on top of it
+        bool const walks = unit.HasAuraType(SPELL_AURA_WATER_WALK);
+        float const rest = walks ? 0.0f : unit.GetSwimDepth();
         // Water further down than this is not what the bot is about to swim in: it is on its way through the air.
         float const above = 10.0f;
         auto isDeep = [&](Vector3 const& p, GridMapLiquidData& liquid)
@@ -147,7 +149,7 @@ namespace Movement
         };
 
         GridMapLiquidData liquid;
-        bool const dives = isDeep(path.back(), liquid) && liquid.level - path.back().z > rest + 1.5f;
+        bool const dives = !walks && isDeep(path.back(), liquid) && liquid.level - path.back().z > rest + 1.5f;
 
         PointsArray result;
         result.push_back(path[0]);
@@ -209,7 +211,7 @@ namespace Movement
             return 0.0f;
 
         path = result;
-        return swum / length;
+        return walks ? 0.0f : swum / length;
     }
 #endif
 
@@ -284,7 +286,7 @@ namespace Movement
                 return 0;
 
             // A spline has one speed, so one that is partly swum gets what makes it take the right time
-            float const swum = args.flags.cyclic || unit.HasAuraType(SPELL_AURA_WATER_WALK) ? 0.0f : SwimThroughWater(unit, args.path);
+            float const swum = args.flags.cyclic ? 0.0f : SwimThroughWater(unit, args.path);
             float const swimSpeed = unit.GetSpeed(MOVE_SWIM);
             if (ownSpeed && swum > 0.0f && swimSpeed > 0.0f && args.velocity > swimSpeed)
                 args.velocity = 1.0f / ((1.0f - swum) / args.velocity + swum / swimSpeed);

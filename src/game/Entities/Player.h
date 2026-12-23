@@ -2071,6 +2071,8 @@ class Player : public Unit
             m_lastFallZ = z;
         }
         void HandleFall(MovementInfo const& movementInfo);
+        // What landing at this height would cost now, as HandleFall works it out
+        uint32 GetFallDamage(float landingZ) const;
 
         bool isMovingOrTurning() const { return m_movementInfo.HasMovementFlag(movementOrTurningFlagsMask); }
 
