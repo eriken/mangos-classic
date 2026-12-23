@@ -537,6 +537,11 @@ bool Map::Add(Player* player)
     if (i_data)
         i_data->OnPlayerEnter(player);
 
+#ifdef ENABLE_PLAYERBOTS
+    // Else only once it moves: a bot that arrives under water and stays there would need no air
+    player->UpdateBotSwimming();
+#endif
+
     return true;
 }
 
