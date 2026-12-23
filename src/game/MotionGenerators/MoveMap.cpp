@@ -20,6 +20,9 @@
 #include "Entities/Unit.h"
 #include "MotionGenerators/MoveMap.h"
 #include "MoveMapSharedDefines.h"
+#ifdef ENABLE_PLAYERBOTS
+#include "MotionGenerators/HeldGround.h"
+#endif
 
 namespace MMAP
 {
@@ -271,6 +274,10 @@ namespace MMAP
             dtFree(data);
             return false;
         }
+
+#ifdef ENABLE_PLAYERBOTS
+        HeldGround::MarkTile(mapId, mmapData->navMesh, tileRef);
+#endif
 
         mmapData->mmapLoadedTiles.insert(std::pair<uint32, dtTileRef>(packedGridPos, tileRef));
         ++loadedTiles;

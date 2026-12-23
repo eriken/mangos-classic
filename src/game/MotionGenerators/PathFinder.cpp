@@ -16,6 +16,9 @@
  * Foundation, Inc., 59 Temple Place, Suite 330, Boston, MA  02111-1307  USA
  */
 
+#ifdef ENABLE_PLAYERBOTS
+#include "MotionGenerators/HeldGround.h"
+#endif
 #include "MoveMap.h"
 #include "Maps/GridMap.h"
 #include "Entities/Creature.h"
@@ -1161,6 +1164,17 @@ void PathFinder::createFilter()
             // that saves more than half of the way (a third until 2026-12-23, when a third of their walks was on road).
             m_filter.setAreaCost(NAV_AREA_GROUND, 2.0f);
             m_filter.setAreaCost(NAV_AREA_ROAD, 1.0f);
+
+            // The same in towns, except those of the other faction, whose guards attack: around them, unless that is
+            // several times as long. A ghost has nothing to fear.
+            Player const* bot = static_cast<Player const*>(m_sourceUnit);
+            bool const avoidsAlliance = bot && bot->IsAlive() && bot->GetTeam() == HORDE;
+            bool const avoidsHorde = bot && bot->IsAlive() && bot->GetTeam() == ALLIANCE;
+            m_filter.setAreaCost(HeldGround::AREA_ALLIANCE_GROUND, avoidsAlliance ? 10.0f : 2.0f);
+            m_filter.setAreaCost(HeldGround::AREA_ALLIANCE_ROAD, avoidsAlliance ? 10.0f : 1.0f);
+            m_filter.setAreaCost(HeldGround::AREA_HORDE_GROUND, avoidsHorde ? 10.0f : 2.0f);
+            m_filter.setAreaCost(HeldGround::AREA_HORDE_ROAD, avoidsHorde ? 10.0f : 1.0f);
+
             m_filter.setAreaCost(12, 5.0f);  //Mob proximity
             m_filter.setAreaCost(13, 20.0f); //Mob aggro
         }
