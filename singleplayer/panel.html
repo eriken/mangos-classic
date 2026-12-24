@@ -73,27 +73,41 @@ details > summary:hover .name { color: var(--accent); }
 .search input[type=search] { flex: 1; min-width: 0; }
 .search label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .search input[type=number] { width: 60px; }
-.search.filters { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
-.search.filters select { width: 100%; min-width: 0; }
 #tests { max-height: 70vh; overflow-y: auto; }
 nav { display: flex; gap: 4px; margin-right: 12px; }
 nav a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radius: 6px; }
 nav a:hover { color: var(--text); }
 nav a[aria-current] { color: var(--text); background: var(--bg); font-weight: 600; }
 select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
-.browse { grid-template-columns: 290px minmax(0, 1fr); }
-.browse section { margin: 0; }
-@media (max-width: 860px) { .browse { grid-template-columns: minmax(0, 1fr); } }
-.results { max-height: 75vh; overflow-y: auto; }
+/* The characters use the whole window: a row for each. */
+body:has(#page-characters:not([hidden])) .wrap { max-width: 1900px; }
+#page-characters { display: block; }
+#page-characters .search { flex-wrap: wrap; margin-bottom: 14px; }
+#page-characters input[type=search] { flex: 0 1 280px; }
+#characters-found { margin: 0 0 0 auto; align-self: center; }
+#characters-table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums; }
+#characters-table th { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--line); color: var(--dim); font-size: 13px; font-weight: 600;
+  text-align: left; padding: 9px 12px; white-space: nowrap; }
+#characters-table th:first-child { border-top-left-radius: 8px; } #characters-table th:last-child { border-top-right-radius: 8px; }
+#characters-table td { padding: 7px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+#characters-table tr:first-child td { border-top: 0; }
+#characters-table .num { text-align: right; }
+#characters-table tbody tr { cursor: pointer; }
+#characters-table tbody tr:hover, #characters-table tr[aria-current] { background: var(--bg); }
+#characters-table a { color: inherit; font-weight: 600; text-decoration: none; }
+#characters-table .dot { width: 8px; height: 8px; }
+.level { display: inline-block; min-width: 2ch; text-align: right; }
+.xp { display: inline-block; width: 54px; height: 5px; border-radius: 3px; background: var(--line); margin-left: 9px; vertical-align: middle; overflow: hidden; }
+.xp i { display: block; height: 100%; background: var(--accent); }
+@media (max-width: 1100px) { .wide { display: none; } }
+@media (max-width: 760px) { .medium { display: none; } #characters-table th, #characters-table td { padding-left: 8px; padding-right: 8px; }
+  #characters-table td { white-space: normal; } .xp { display: none; } }
 .metrics { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
 @media (max-width: 860px) { .metrics { grid-template-columns: minmax(0, 1fr); } }
 .metrics section + section { margin-top: 0; }
 .sheet th { text-align: right; font-weight: 600; padding: 4px 0 4px 14px; font-size: 14px; }
 .sheet th:first-child { text-align: left; padding-left: 0; }
 .sheet td.num { padding-left: 14px; }
-a.pick { display: block; padding: 8px 14px; color: inherit; text-decoration: none; }
-a.pick:hover, a.pick[aria-current] { background: var(--bg); }
-a.pick b { font-weight: 600; }
 .sub { font-size: 14px; color: var(--dim); }
 .sheet { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 18px 20px; }
 .sheet h2 { font-size: 20px; margin: 0; }
@@ -149,9 +163,16 @@ a.pick b { font-weight: 600; }
 #tip { position: fixed; z-index: 5; width: max-content; max-width: 320px; pointer-events: none; color-scheme: dark; color: var(--text); background: #14171cf5; border: 1px solid #555b66;
   border-radius: 6px; padding: 10px 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 24px rgb(0 0 0 / .4); }
 #tip b { font-size: 15px; } #tip p { margin: 2px 0; }
-dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); max-width: 420px; padding: 20px; }
+dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); padding: 20px; }
+#confirm { max-width: 420px; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
-dialog div { display: flex; justify-content: flex-end; gap: 8px; }
+#confirm div { display: flex; justify-content: flex-end; gap: 8px; }
+#character { width: min(1100px, calc(100vw - 32px)); max-width: none; height: calc(100dvh - 48px); max-height: none; padding: 0; overflow: hidden; }
+#character-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+#character .sheet { border: 0; border-radius: 0; }
+#character .who { padding-right: 44px; }
+#character-close { position: absolute; top: 14px; right: 14px; z-index: 1; width: 34px; height: 34px; padding: 0; font-size: 20px; line-height: 1; }
+#character .notice { margin: 20px 60px 20px 20px; }
 </style>
 </head>
 <body>
@@ -193,25 +214,30 @@ dialog div { display: flex; justify-content: flex-end; gap: 8px; }
       <div class="sheet" id="metrics-top"></div>
     </section>
   </main>
-  <main id="page-characters" class="browse" hidden>
-    <section>
+  <main id="page-characters" hidden>
       <div class="search">
         <input type="search" id="characters-query" placeholder="Search by name" aria-label="Search characters">
         <select id="who" aria-label="Which characters"><option value="all">Everyone</option><option value="players">Players</option><option value="bots">Bots</option></select>
-        <button id="characters-clear" disabled>Clear filters</button>
-      </div>
-      <div class="search filters">
         <select id="faction" aria-label="Faction"><option value="">Faction</option><option value="alliance">Alliance</option><option value="horde">Horde</option></select>
         <select id="race" aria-label="Race"><option value="">Race</option><option value="3">Dwarf</option><option value="7">Gnome</option><option value="1">Human</option><option value="4">Night Elf</option><option value="2">Orc</option><option value="6">Tauren</option><option value="8">Troll</option><option value="5">Undead</option></select>
         <select id="class" aria-label="Class"><option value="">Class</option><option value="11">Druid</option><option value="3">Hunter</option><option value="8">Mage</option><option value="2">Paladin</option><option value="5">Priest</option><option value="4">Rogue</option><option value="7">Shaman</option><option value="9">Warlock</option><option value="1">Warrior</option></select>
+        <button id="characters-clear" disabled>Clear filters</button>
+        <p class="sub" id="characters-found" role="status"></p>
       </div>
-      <p class="sub" id="characters-found" style="margin:0 0 8px"></p>
-      <div class="list results" id="characters-list"></div>
-    </section>
-    <section id="characters-sheet"></section>
+      <table id="characters-table" hidden>
+        <thead><tr><th>Name</th><th>Level</th><th class="medium">Race</th><th>Class</th><th class="medium">Talents</th><th>Zone</th>
+          <th class="num wide" title="Average item level of what it wears">Item level</th><th class="num wide">Quests done</th>
+          <th class="num medium" title="Deaths of world bots in the last 24 hours">Deaths, 24 h</th><th class="num wide">Money</th><th class="num wide">Played</th></tr></thead>
+        <tbody id="characters-list"></tbody>
+      </table>
+      <p class="sub" id="characters-more" style="text-align:center;min-height:24px"></p>
   </main>
 </div>
-<div id="tip" role="tooltip" hidden></div>
+<dialog id="character" aria-label="Character">
+  <button id="character-close" aria-label="Close">×</button>
+  <div id="character-scroll"><div id="character-note" class="notice" role="status" hidden></div><div id="characters-sheet"></div></div>
+  <div id="tip" role="tooltip" hidden></div>
+</dialog>
 <dialog id="confirm"><p id="confirm-text" style="margin-top:0"></p>
   <div><button id="confirm-no">Keep it running</button><button id="confirm-yes" class="danger"></button></div></dialog>
 
@@ -375,6 +401,12 @@ async function refresh() {
 
 let asked = 0, note;
 function say(text, ok) {
+  if ($("character").open) {  // over the page, so it is said there
+    $("character-note").hidden = false; $("character-note").className = "notice" + (ok ? " ok" : ""); $("character-note").textContent = text;
+    clearTimeout(note); if (ok) note = setTimeout(() => $("character-note").hidden = true, 6000);
+    $("character-scroll").scrollTop = 0;
+    return;
+  }
   $("queued").hidden = false; $("queued").className = "notice" + (ok ? " ok" : ""); $("queued").textContent = text;
   clearTimeout(note); if (ok) note = setTimeout(() => $("queued").hidden = true, 6000);
 }
@@ -440,14 +472,24 @@ const money = c => c ? [[Math.floor(c / 10000), "g"], [Math.floor(c / 100) % 100
 const played = s => s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.floor(s / 60)}m`;
 const table = (rows) => el("table", {}, ...rows.map(cells => el("tr", {}, ...cells)));
 
-const kinds = {
-  characters: {
-    path: () => `/api/characters?who=${$("who").value}&faction=${$("faction").value}&race=${$("race").value}&class=${$("class").value}&q=`,
-    none: "No character matches.", hint: "Choose a character to see its gear, bags, skills and reputation.",
-    row: c => [el("b", {}, c.name), el("div", { className: "sub" }, `Level ${c.level} ${c.race} ${c.class}${c.bot ? "" : ", player"}${c.online ? ", online" : ""}`)],
-    sheet: characterSheet,
-  },
-};
+// The tree with the most points and the points in all three; nothing before level 10.
+function talentsOf(c) {
+  const main = c.talents.reduce((a, b) => b.points > a.points ? b : a, { points: 0 });
+  return main.points ? { name: main.name, points: c.talents.map(t => t.points).join("/") } : null;
+}
+function characterRow(c) {
+  const link = `#characters/${c.id}`, spec = talentsOf(c), num = (kind, value) => el("td", { className: "num " + kind }, value ?? "–");
+  const xp = el("i"); xp.style.width = Math.round(c.xp * 100) + "%";
+  const row = el("tr", {},
+    el("td", {}, el("span", { className: "dot" + (c.online ? " running" : ""), title: c.online ? "Online" : "Offline" }), el("a", { href: link }, c.name), !c.bot && el("span", { className: "sub" }, "  player")),
+    el("td", {}, el("span", { className: "level" }, String(c.level)), el("span", { className: "xp", title: `${Math.floor(c.xp * 100)}% of the way to level ${c.level + 1}` }, xp)),
+    el("td", { className: "medium" }, c.race), el("td", {}, c.class),
+    el("td", { className: "medium" }, spec ? spec.name : "–", spec && el("span", { className: "sub" }, "  " + spec.points)),
+    el("td", {}, c.zone || c.place), num("wide", c.gear), num("wide", String(c.quests)), num("medium", c.deaths), num("wide", money(c.money)), num("wide", played(c.played)));
+  row.dataset.link = link;
+  row.onclick = e => { if (!e.target.closest("a") && getSelection().isCollapsed) location.hash = link; };
+  return row;
+}
 
 // The client's pictures and the 3D character; without the game client the page goes on without them.
 const art = import("/panel_model.js");
@@ -518,12 +560,12 @@ function plate(c) {
 }
 
 function characterSheet(c) {
-  const spec = c.talents.map(t => t.points).join("/"), main = c.talents.reduce((a, b) => b.points > a.points ? b : a, { points: 0 });
+  const spec = talentsOf(c);
   const test = state?.attempts.find(a => a.state === "running" && a.party.some(p => p.name === c.name));
   const counted = c.worn.filter(i => i.place !== 3 && i.place !== 18);  // a shirt and a tabard have no say in it
   const sheet = el("div", { className: "sheet" }, el("div", { className: "who" },
     el("div", {}, el("h2", {}, c.name), c.guild && el("p", { className: "sub" }, `<${c.guild}>`),
-      el("p", {}, `Level ${c.level} ${c.race} ${c.class}` + (main.points ? `, ${main.name} (${spec})` : "")),
+      el("p", {}, `Level ${c.level} ${c.race} ${c.class}` + (spec ? `, ${spec.name} (${spec.points})` : "")),
       test && el("p", { className: "sub" }, "In a test: ", el("a", { href: "#tests" }, test.test), `, led by ${test.leader}`)),
     el("div", {}, counted.length > 0 && el("p", {}, `Average item level ${Math.round(counted.reduce((n, i) => n + i.level, 0) / counted.length)}`),
       el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place].filter(Boolean).join(", "),
@@ -547,68 +589,103 @@ function characterSheet(c) {
   return sheet;
 }
 
-const turn = { characters: 0 }, listed = {};
-async function browse(kind) {
-  const mine = ++turn[kind], k = kinds[kind], query = $(kind + "-query").value;
+// The list: 100 at a time, the next ones as the end comes into view.
+const PAGE = 100;
+let listing = 0, found = 0, rows = [], pages = 0, drawn = "", loading = false;
+const pageOf = n => api(`/api/characters?who=${$("who").value}&faction=${$("faction").value}&race=${$("race").value}&class=${$("class").value}`
+  + `&from=${n * PAGE}&q=${encodeURIComponent($("characters-query").value)}`);
+// Reads the first pages again, all that are on show or as many as asked for.
+async function browse(wanted = Math.max(1, pages)) {
+  const mine = ++listing;
+  loading = true;
   try {
-    const r = await api(k.path() + encodeURIComponent(query));
-    if (mine !== turn[kind] || listed[kind] === JSON.stringify(r)) return;
-    listed[kind] = JSON.stringify(r);
-    const focused = document.activeElement?.matches?.("a.pick") ? document.activeElement.hash : "";
-    $(kind + "-found").textContent = !r.found ? k.none : r.found > r[kind].length ? `${r.found.toLocaleString("en")} found; the first ${r[kind].length} are shown.` : `${r.found} found`;
-    $(kind + "-list").hidden = !r.found;
-    $(kind + "-list").replaceChildren(...r[kind].map(x => el("a", { className: "pick", href: `#${kind}/${x.id}` }, ...k.row(x))));
-    mark();
-    if (focused) [...document.querySelectorAll("a.pick")].find(a => a.hash === focused)?.focus({ preventScroll: true });
-  } catch (e) { listed[kind] = ""; $(kind + "-found").textContent = e.message; }
+    const got = await Promise.all(Array.from({ length: wanted }, (_, n) => pageOf(n)));
+    if (mine !== listing) return;
+    found = got[0].found;
+    pages = wanted;
+    // Someone who gains a level between two answers may be in both.
+    rows = [...new Map(got.flatMap(p => p.characters).map(c => [c.id, c])).values()];
+    const key = JSON.stringify(rows);
+    $("characters-found").textContent = found ? `${found.toLocaleString("en")} character${found === 1 ? "" : "s"}` : "No character matches.";
+    $("characters-table").hidden = !found;
+    if (drawn !== key) {
+      drawn = key;
+      const list = $("characters-list"), focused = list.contains(document.activeElement) ? document.activeElement.hash : "";
+      list.replaceChildren(...rows.map(characterRow));
+      mark();
+      if (focused) list.querySelector(`a[href="${focused}"]`)?.focus({ preventScroll: true });
+    }
+    $("characters-more").textContent = pages * PAGE < found ? "Loading more…" : "";
+  } catch (e) { if (mine === listing) { drawn = ""; $("characters-found").textContent = e.message; } }
+  finally { if (mine === listing) { loading = false; more(); } }
 }
+function more() {
+  const end = $("characters-more").getBoundingClientRect();
+  if (!loading && drawn && !$("page-characters").hidden && pages * PAGE < found && end.top < innerHeight + 800) browse(pages + 1);
+}
+addEventListener("scroll", more, { passive: true });
+addEventListener("resize", more);
+// Other characters: from the top.
+function browseAnew() { scrollTo(0, 0); browse(1); }
 function mark() {
-  for (const a of document.querySelectorAll("a.pick")) a.toggleAttribute("aria-current", a.hash === current);
+  for (const row of $("characters-list").children) row.toggleAttribute("aria-current", row.dataset.link === current);
 }
 let looked = 0, current = "", seen = "";  // current: the link to the opened character; seen: what its sheet shows
 async function route() {
-  const [page, id] = location.hash.slice(1).split("/"), kind = kinds[page] ? page : "tests", mine = ++looked;
+  const [page, id] = location.hash.slice(1).split("/"), mine = ++looked;
   hideTip();
   leaveModel();
   current = seen = "";
-  const shown = page === "metrics" ? "metrics" : kind;
+  const shown = ["characters", "metrics"].includes(page) ? page : "tests";
   for (const name of ["tests", "characters", "metrics"]) $("page-" + name).hidden = name !== shown;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + shown ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   clearTimeout(metricsTimer);
+  const opened = shown === "characters" && /^\w+$/.test(id || "");
+  if (!opened) $("character").close();
   if (shown === "metrics") return showMetrics();
-  if (kind === "tests") return;
-  if (!turn[kind]) browse(kind);
-  current = location.hash;
+  if (shown === "tests") return;
+  if (!pages && !loading) browse();
+  current = opened ? location.hash : "";
   mark();
-  const sheet = $(kind + "-sheet");
-  if (!/^\w+$/.test(id || "")) return sheet.replaceChildren(el("p", { className: "dim" }, kinds[kind].hint));
+  if (!opened) return;
+  const sheet = $("characters-sheet");
+  $("character-note").hidden = true;
+  if (!$("character").open) { sheet.replaceChildren(el("p", { className: "dim", style: "padding:20px" }, "Loading…")); $("character").showModal(); }
   try {
-    const data = await api(`/api/${kind}/${id}`);
+    const data = await api(`/api/characters/${id}`);
     if (mine !== looked) return;
-    current = `#${kind}/${data.id}`;  // the link may have had a name
+    current = `#characters/${data.id}`;  // the link may have had a name
     mark();
-    sheet.replaceChildren(kinds[kind].sheet(data));
+    sheet.replaceChildren(characterSheet(data));
     seen = JSON.stringify(data);
   } catch (e) { if (mine === looked) sheet.replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); }
-  if (sheet.getBoundingClientRect().top > innerHeight * .7 || sheet.getBoundingClientRect().top < 0) sheet.scrollIntoView();
+  if (mine === looked) $("character-scroll").scrollTop = 0;
 }
+// Closed with its button, Escape or a click beside it: the address is the list's again.
+function closeCharacter() {
+  history.replaceState(null, "", "#characters");
+  route();
+}
+$("character-close").onclick = closeCharacter;
+$("character").onmousedown = e => { if (e.target === $("character")) closeCharacter(); };
+$("character").oncancel = e => { e.preventDefault(); closeCharacter(); };
 // The list and the opened character again every 15 seconds. Not while a tooltip is open or text is selected in it.
 setInterval(async () => {
   if (document.hidden || $("page-characters").hidden) return;
-  browse("characters");
+  if (!loading && getSelection().isCollapsed) browse();
   const sheet = $("characters-sheet"), id = current.split("/")[1], mine = looked;
   if (!id || !seen) return;
   try {
     const data = await api(`/api/characters/${id}`);
     const busy = () => !$("tip").hidden || (!getSelection().isCollapsed && sheet.contains(getSelection().anchorNode));
     if (mine !== looked || busy() || seen === JSON.stringify(data)) return;
-    sheet.replaceChildren(kinds.characters.sheet(data));
+    sheet.replaceChildren(characterSheet(data));
     seen = JSON.stringify(data);
   } catch { /* the server or the panel is restarting: the next round shows it */ }
 }, 15000);
-const pause = {};
-for (const kind of Object.keys(kinds)) $(kind + "-query").oninput = () => { clearTimeout(pause[kind]); pause[kind] = setTimeout(browse, 200, kind); };
-for (const id of ["who", "faction", "race", "class"]) $(id).onchange = () => browse("characters");
+let pause;
+$("characters-query").oninput = () => { clearTimeout(pause); pause = setTimeout(browseAnew, 200); };
+for (const id of ["who", "faction", "race", "class"]) $(id).onchange = browseAnew;
 // One click back to everyone: the search box and every filter. Greyed out while there is nothing to clear.
 const characterFilters = { "characters-query": "", who: "all", faction: "", race: "", class: "" };
 const filtered = () => Object.entries(characterFilters).some(([id, none]) => $(id).value !== none);
@@ -616,7 +693,7 @@ for (const id of Object.keys(characterFilters)) $(id).addEventListener("input", 
 $("characters-clear").onclick = () => {
   for (const [id, none] of Object.entries(characterFilters)) $(id).value = none;
   $("characters-clear").disabled = true;
-  browse("characters");
+  browseAnew();
 };
 $("characters-clear").disabled = !filtered();   // a reload can keep what was chosen
 // Metrics: the world bots' deaths over the last hour, 6, 12 and 24 hours (singleplayer/deaths.py), every minute.

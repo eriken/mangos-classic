@@ -9,9 +9,10 @@ import struct
 import subprocess
 import threading
 
+import deaths  # singleplayer/deaths.py
 from panel_art import Client, Looks
 
-LIMIT = 100  # rows per search
+PAGE = 100  # characters per request
 FACTION_RACES = {"alliance": (1, 3, 4, 7), "horde": (2, 5, 6, 8)}
 
 QUALITIES = ["poor", "common", "uncommon", "rare", "epic", "legendary", "artifact"]
@@ -101,10 +102,12 @@ class Data:
 
     # ---- characters ----
 
-    def characters(self, query, who, race="", klass="", faction=""):
-        # Test bots are on the random-bot accounts too, and live only for their test: under an hour played, like
-        # deaths.py, keeps them out of the list. A running test's party still links to their sheets.
-        where = [matches("c.name", query), "(COALESCE(a.username, '') NOT LIKE 'RNDBOT%%' OR c.totaltime >= 3600)"]
+    def characters(self, query, who, race="", klass="", faction="", start=0):
+        """A page of the characters that match, from the start-th on, and how many match."""
+        # Test bots are on the random-bot accounts too; like in deaths.py they stay out of the list. A running test's
+        # party still links to their sheets.
+        where = [matches("c.name", query), "NOT EXISTS (SELECT 1 FROM classiccharacters.ai_playerbot_random_bots t"
+                                           " WHERE t.bot = c.guid AND t.event = 'temporary')"]
         if who in ("bots", "players"):
             where.append("COALESCE(a.username, '') %s 'RNDBOT%%'" % ("LIKE" if who == "bots" else "NOT LIKE"))
         # Only numbers and the two faction names get into the query.
@@ -115,12 +118,38 @@ class Data:
         if faction in FACTION_RACES:
             where.append("c.race IN (%s)" % ", ".join(map(str, FACTION_RACES[faction])))
         rows = self.query(
-            "SELECT c.guid, c.name, c.race, c.class, c.level, c.online, c.map, c.zone, a.username LIKE 'RNDBOT%%' AS bot,"
-            " COUNT(*) OVER () AS found FROM classiccharacters.characters c"
+            "SELECT c.guid, c.name, c.race, c.class, c.level, c.online, c.map, c.zone, c.xp, c.money, c.totaltime,"
+            " a.username LIKE 'RNDBOT%%' AS bot, x.xp_for_next_level AS needed, COUNT(*) OVER () AS found FROM classiccharacters.characters c"
             " LEFT JOIN classicrealmd.account a ON a.id = c.account"
-            " WHERE c.deleteDate IS NULL AND %s ORDER BY c.level DESC, bot, c.online DESC, c.name LIMIT %d"
-            % (" AND ".join(where), LIMIT))
-        return {"found": int(rows[0]["found"]) if rows else 0, "characters": [self.person(r) for r in rows]}
+            " LEFT JOIN classicmangos.player_xp_for_level x ON x.lvl = c.level"
+            " WHERE c.deleteDate IS NULL AND %s ORDER BY c.level DESC, bot, c.online DESC, c.name LIMIT %d OFFSET %d"
+            % (" AND ".join(where), PAGE, start))
+        return {"found": int(rows[0]["found"]) if rows else 0, "characters": self.overview(rows) if rows else []}
+
+    def overview(self, rows):
+        """What a row of the list says about each."""
+        guids = ", ".join(r["guid"] for r in rows)
+        gear = {r["guid"]: round(float(r["level"])) for r in self.query(  # a shirt and a tabard have no say in it
+            "SELECT i.guid, AVG(t.ItemLevel) AS level FROM classiccharacters.character_inventory i"
+            " JOIN classiccharacters.item_instance n ON n.guid = i.item JOIN classicmangos.item_template t ON t.entry = n.itemEntry"
+            " WHERE i.bag = 0 AND i.slot < 18 AND i.slot != 3 AND i.guid IN (%s) GROUP BY i.guid" % guids)}
+        quests = {r["guid"]: int(r["done"]) for r in self.query(
+            "SELECT guid, COUNT(*) AS done FROM classiccharacters.character_queststatus"
+            " WHERE rewarded = 1 AND guid IN (%s) GROUP BY guid" % guids)}
+        known = {r["guid"]: set() for r in rows}
+        for r in self.query("SELECT guid, spell FROM classiccharacters.character_spell WHERE disabled = 0 AND guid IN (%s)" % guids):
+            known[r["guid"]].add(int(r["spell"]))
+        try:
+            died = deaths.recent()
+        except (OSError, subprocess.SubprocessError, ValueError):
+            died = {}
+        out = []
+        for r in rows:
+            needed = int(r["needed"]) if r["needed"].isdigit() else 0
+            out.append({**self.person(r), "zone": self.name("AreaTable", int(r["zone"]), 11), "xp": int(r["xp"]) / needed if needed else 0,
+                        "money": int(r["money"]), "played": int(r["totaltime"]), "gear": gear.get(r["guid"]), "quests": quests.get(r["guid"], 0),
+                        "talents": self.talents(known[r["guid"]], int(r["class"])), "deaths": died.get(r["name"]) if r["bot"] == "1" else None})
+        return out
 
     def person(self, r):
         place = [self.name("AreaTable", int(r["zone"]), 11), self.name("Map", int(r["map"]), 4)]
@@ -143,7 +172,7 @@ class Data:
         guid = int(r["guid"])
         out = self.person(r)
         out.update(money=int(r["money"]), played=int(r["totaltime"]), guild="" if r["guild"] == "NULL" else r["guild"],
-                   talents=self.talents(guid, int(r["class"])), skills=self.skills(guid),
+                   talents=self.talents(self.spells(guid), int(r["class"])), skills=self.skills(guid),
                    reputation=self.reputation(guid, int(r["race"]), int(r["class"])), **self.belongings(guid))
         wearing = [i for i in out["worn"] if i["display"]]
         out["look"] = self.looks.look(r, {i["place"]: (i["display"], i["type"]) for i in wearing})
@@ -254,9 +283,12 @@ class Data:
                 bank.append(item)
         return {"worn": worn, "bags": bags, "bank": bank}
 
-    def talents(self, guid, klass):
-        known = {int(r["spell"]) for r in self.query(
+    def spells(self, guid):
+        return {int(r["spell"]) for r in self.query(
             "SELECT spell FROM classiccharacters.character_spell WHERE disabled = 0 AND guid = %d" % guid)}
+
+    def talents(self, known, klass):
+        """The points in each talent tree of a class, by the spells known."""
         tabs, string = self.table("TalentTab")
         mine = sorted((t for t in tabs.values() if t[12] == 1 << (klass - 1)), key=lambda t: t[13])
         points = {t[0]: 0 for t in mine}
