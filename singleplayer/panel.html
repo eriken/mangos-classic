@@ -45,6 +45,8 @@ input { font: inherit; padding: 6px 10px; border: 1px solid var(--line); border-
 .notice { border: 1px solid var(--bad); border-radius: 8px; padding: 10px 14px; margin-bottom: 20px; background: var(--card);
   white-space: pre-wrap; overflow-wrap: anywhere; }
 .notice.ok { border-color: var(--good); }
+/* In view however far a list is scrolled. */
+#queued { position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%); z-index: 2; margin: 0; width: max-content; max-width: min(640px, calc(100vw - 32px)); box-shadow: 0 4px 20px #0004; }
 .list { background: var(--card); border: 1px solid var(--line); border-radius: 8px; }
 .list > * + * { border-top: 1px solid var(--line); }
 .empty { padding: 14px; color: var(--dim); }
@@ -291,11 +293,12 @@ function row(link, ...cells) {
   return node;
 }
 const cell = (value, className = "") => el("td", { className }, value ?? "–");
-// Headings that sort: [key, text, class, title]. Numbers begin with the highest, words with A.
+// Headings that sort: [key, text, class, title]; one without a key does not. Numbers begin with the highest, words with A.
 const words = ["name", "race", "class", "talents", "zone"];
 function headings(node, columns, sorted, changed) {
   const focused = node.contains(document.activeElement) ? document.activeElement.dataset.key : "";
   node.replaceChildren(...columns.map(([key, text, className = "", title = ""]) => {
+    if (!key) return el("th", { className, title }, text);
     const on = sorted.key === key, button = el("button", { onclick: () => {
       Object.assign(sorted, on ? { down: !sorted.down } : { key, down: !words.includes(key) });
       headings(node, columns, sorted, changed);
@@ -461,7 +464,7 @@ function show() {
   $("problem").hidden = !problem; $("problem").textContent = problem || "";
 
   showTests();
-  for (const b of document.querySelectorAll("#tests button")) b.disabled = !up;
+  for (const b of document.querySelectorAll("#tests button, #characters-list button")) b.disabled = !up;
 }
 
 let timer;
@@ -566,7 +569,8 @@ function characterRow(c) {
     el("td", {}, el("span", { className: "dot" + (c.online ? " running" : ""), title: c.online ? "Online" : "Offline" }), el("a", { href: link }, c.name), !c.bot && el("span", { className: "sub" }, "  player")),
     el("td", {}, el("span", { className: "level" }, String(c.level)), el("span", { className: "xp", title: `${Math.floor(c.xp * 100)}% of the way to level ${c.level + 1}` }, xp)),
     cell(c.race, "medium"), cell(c.class), el("td", { className: "medium" }, spec ? spec.name : "–", spec && el("span", { className: "sub" }, "  " + spec.points)),
-    cell(c.zone || c.place), cell(c.gear, "num wide"), cell(c.quests, "num wide"), cell(c.deaths, "num medium"), cell(money(c.money), "num wide"), cell(played(c.played), "num wide"));
+    cell(c.zone || c.place), cell(c.gear, "num wide"), cell(c.quests, "num wide"), cell(c.deaths, "num medium"), cell(money(c.money), "num wide"), cell(played(c.played), "num wide"),
+    el("td", { className: "actions medium" }, c.online && el("button", { disabled: state?.server.status !== "running", title: `Spectate ${c.name} in benilla`, onclick: () => watch(c.name) }, "Watch")));
 }
 
 // The client's pictures and the 3D character; without the game client the page goes on without them.
@@ -675,7 +679,7 @@ const PAGE = 100;
 const sorting = { key: "level", down: true, ...JSON.parse(localStorage.getItem("characters-sort") || "{}") };
 headings($("characters-head"), [["name", "Name"], ["level", "Level"], ["race", "Race", "medium"], ["class", "Class"], ["talents", "Talents", "medium"], ["zone", "Zone"],
   ["gear", "Item level", "num wide", "Average item level of what it wears"], ["quests", "Quests done", "num wide"], ["deaths", "Deaths, 24 h", "num medium", "Deaths of world bots in the last 24 hours"],
-  ["money", "Money", "num wide"], ["played", "Played", "num wide"]], sorting, () => { localStorage.setItem("characters-sort", JSON.stringify(sorting)); browseAnew(); });
+  ["money", "Money", "num wide"], ["played", "Played", "num wide"], ["", "", "medium"]], sorting, () => { localStorage.setItem("characters-sort", JSON.stringify(sorting)); browseAnew(); });
 let listing = 0, found = 0, rows = [], pages = 0, drawn = "", loading = false;
 const pageOf = n => api(`/api/characters?who=${$("who").value}&faction=${$("faction").value}&race=${$("race").value}&class=${$("class").value}`
   + `&sort=${sorting.key}&order=${sorting.down ? "desc" : "asc"}&from=${n * PAGE}&q=${encodeURIComponent($("characters-query").value)}`);
@@ -695,10 +699,10 @@ async function browse(wanted = Math.max(1, pages)) {
     $("characters-table").hidden = !found;
     if (drawn !== key) {
       drawn = key;
-      const list = $("characters-list"), focused = list.contains(document.activeElement) ? document.activeElement.hash : "";
+      const list = $("characters-list"), at = list.contains(document.activeElement) && document.activeElement, focused = at && at.closest("tr").dataset.link;
       list.replaceChildren(...rows.map(characterRow));
       mark();
-      if (focused) list.querySelector(`a[href="${focused}"]`)?.focus({ preventScroll: true });
+      if (focused) list.querySelector(`tr[data-link="${focused}"] ${at.localName}`)?.focus({ preventScroll: true });
     }
     $("characters-more").textContent = pages * PAGE < found ? "Loading more…" : "";
   } catch (e) { if (mine === listing) { drawn = ""; $("characters-found").textContent = e.message; } }

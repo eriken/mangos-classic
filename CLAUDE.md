@@ -114,7 +114,7 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   listens on 127.0.0.1, checks the Host header and wants an `X-Panel` header on every action, so other
   websites can't use it. `server.sh start` starts it, `server.sh stop` leaves it running for its Start
   button, and stopping it leaves the server running. After changing its Python files: `server.sh panel`.
-- "Watch" on a running test or an online character spectates it in benilla (the release build); with one open
+- "Watch" on a running test or an online character (in the list and in its pop-up) spectates it in benilla (the release build); with one open
   already it only moves that one. Settings are in `<root>/server/watch`, the log in `server/logs/watch-stdout.log`.
 - A spectator is no character and no game master: it is whoever logs in on the account `SPECTATOR` (no rights; the
   server creates it when missing). The server makes up its body in memory (`src/game/Entities/Spectator.cpp`), which is never
