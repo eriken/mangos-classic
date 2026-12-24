@@ -147,6 +147,10 @@ bool Player::CreateSpectator()
     SetImmuneToPlayer(true);
     SetDisplayId(SPECTATE_DISPLAY_ID);                      // it would still see its own body
     FreezeMirrorTimers(true);
+
+    // the client's map hides what its own character has not explored: this one, never saved, knows it all
+    for (uint32 i = 0; i < PLAYER_EXPLORED_ZONES_SIZE; ++i)
+        SetUInt32Value(PLAYER_EXPLORED_ZONES_1 + i, 0xFFFFFFFF);
     return true;
 }
 

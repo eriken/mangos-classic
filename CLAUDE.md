@@ -123,6 +123,7 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   npcs as the target sees them. `.spectate <name>`, from the console or the spectator itself, picks the target. Its
   screen is the 1.12 addon `singleplayer/addons/Spectator`, which the panel copies into that benilla at each start.
   Click a member, or press 1 to 5, to follow that one.
+- The map hides what the client's own character has not explored; the spectator's body has explored everything.
 - The panel's Characters page only reads: gear, bags, talents, skills and reputation from the databases
   (an online character as last saved), names and spell texts from the dbc files. The core does not store
   character stats (`character_stats` is empty), so they are not shown. A running test's party links to
