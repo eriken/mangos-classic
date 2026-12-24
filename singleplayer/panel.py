@@ -29,6 +29,7 @@ from urllib.parse import parse_qs
 
 sys.dont_write_bytecode = True  # no __pycache__ in the repo
 from panel_art import ART, FOLDER  # noqa: E402
+from panel_auctions import Auctions
 from panel_data import Data  # noqa: E402
 from panel_metrics import BY, SPANS, Metrics  # noqa: E402
 
@@ -421,6 +422,7 @@ class Handler(BaseHTTPRequestHandler):
     panel = None
     data = None
     metrics = None
+    auctions = None
     hosts = ()
 
     def log_message(self, *args):
@@ -459,6 +461,8 @@ class Handler(BaseHTTPRequestHandler):
             self.reply(200, self.panel.state())
         elif path in ("/api/metrics", "/api/metrics/deaths"):
             self.measure(path.endswith("deaths"), parse_qs(query))
+        elif re.fullmatch(r"/api/auctions/(alliance|horde|neutral)(/\d{1,9}-\d{1,9})?", path):
+            self.auction_house(path.split("/")[3:], parse_qs(query))
         elif path == "/api/tests":
             self.reply(200, self.panel.search(parse_qs(query).get("q", [""])[0]))
         elif re.fullmatch(r"/api/(characters(/(\d{1,9}|[A-Za-z]{2,12}))?|items/\d{1,9})", path):
@@ -489,6 +493,19 @@ class Handler(BaseHTTPRequestHandler):
                 self.reply(200, self.metrics.summary(hours, group, faction, klass))
         except (RuntimeError, OSError, subprocess.SubprocessError, ValueError) as e:
             self.reply(500, {"error": "Can't read the logs: %s" % e})
+
+    def auction_house(self, path, query):
+        """/api/auctions/horde?view=sale|listed|sold is a page of that house; with an item's number and suffix after it, that one."""
+        view, words, kind, quality, seller, sort, order, start = (
+            query.get(key, [""])[0][:100] for key in ("view", "q", "kind", "quality", "seller", "sort", "order", "from"))
+        try:
+            if len(path) == 2:
+                found = self.auctions.one(path[0], *map(int, path[1].split("-")))
+                return self.reply(200, found) if found else self.reply(404, {"error": "There is no such item."})
+            self.reply(200, self.auctions.browse(path[0], view if view in ("listed", "sold") else "sale", words, kind, quality, seller, sort,
+                                                 order == "desc", int(start) if re.fullmatch("[0-9]{1,6}", start) else 0))
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            self.reply(500, {"error": str(e)})
 
     def look_up(self, path, query):
         """/api/characters searches, a page at a time (from=100 for the second); with a number or a name after it, that one. /api/items/<number> is the tooltip of one."""
@@ -537,6 +554,7 @@ def main():
     Handler.panel = Panel()
     Handler.data = Data(os.path.join(SERVER, "data", "dbc"))
     Handler.metrics = Metrics(Handler.data)
+    Handler.auctions = Auctions(Handler.data)
     Handler.hosts = ("127.0.0.1:%d" % args.port, "localhost:%d" % args.port)
     try:
         web = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)

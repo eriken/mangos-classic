@@ -101,6 +101,13 @@ select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-
   .rows td { white-space: normal; } .xp { display: none; } }
 .rows td.actions { text-align: right; padding-top: 4px; padding-bottom: 4px; } .rows td.actions button { padding: 2px 10px; margin-left: 6px; }
 .rows .name { font-size: 13px; }
+.group { display: flex; } .group button { border-radius: 0; margin-left: -1px; padding: 6px 12px; } .group button:hover, .group button:focus-visible { position: relative; }
+.group button:first-child { border-radius: 6px 0 0 6px; margin-left: 0; } .group button:last-child { border-radius: 0 6px 6px 0; }
+.group button[aria-pressed=true] { background: var(--accent); border-color: var(--accent); color: var(--on-accent); }
+.goods { display: inline-flex; vertical-align: middle; align-items: center; gap: 9px; } .goods .icon { width: 26px; height: 26px; border-width: 1px; border-radius: 4px; }
+.goods a { white-space: normal; } .rows .goods a, .sheet .goods { color: inherit; }
+@media (max-width: 760px) { .goods { gap: 6px; } }
+#page-auctions .search input { flex-basis: 200px; } #a-quality { max-width: 120px; }
 /* Metrics: the figures first, then charts of one measure each, then rows. */
 .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
@@ -189,6 +196,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 #sheet .who { padding-right: 44px; }
 #sheet .sheet > h2 { padding-right: 44px; overflow-wrap: anywhere; } #sheet .sheet .facts { margin: 6px 0; align-items: center; } #sheet .facts > :first-child { flex-basis: auto; }
 #sheet .rows td { padding: 6px 12px; }
+#sheet .rows th { padding: 8px 12px; text-align: left; } #sheet .rows th.num { text-align: right; }
 #sheet .sheet > .search { margin-top: 14px; }
 #sheet-close { position: absolute; top: 14px; right: 14px; z-index: 1; width: 34px; height: 34px; padding: 0; font-size: 20px; line-height: 1; }
 #sheet .notice { margin: 20px 60px 20px 20px; }
@@ -196,7 +204,7 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
 </head>
 <body>
 <header><div class="wrap">
-  <nav><a href="#tests">Tests</a><a href="#characters">Characters</a><a href="#metrics">Metrics</a></nav>
+  <nav><a href="#tests">Tests</a><a href="#characters">Characters</a><a href="#auctions">Auctions</a><a href="#metrics">Metrics</a></nav>
   <div class="status"><h1><span class="dot" id="dot"></span><span id="status">Connecting…</span></h1></div>
   <button id="start" class="main" hidden>Start server</button>
   <button id="restart" hidden>Restart</button>
@@ -219,6 +227,23 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
       <tbody id="tests-list"></tbody>
     </table>
     <p class="sub" id="tests-none" hidden></p>
+  </main>
+  <main id="page-auctions" hidden>
+    <div class="search">
+      <div class="group" id="a-house" role="group" aria-label="Auction house"></div>
+      <div class="group" id="a-view" role="group" aria-label="What to show"></div>
+      <input type="search" id="a-query" placeholder="Search by item" aria-label="Search items">
+      <select id="a-kind" aria-label="Type"><option value="">Type</option><option value="4">Armor</option><option value="2">Weapon</option><option value="0">Consumable</option><option value="7">Trade goods</option><option value="9">Recipe</option><option value="1">Container</option><option value="5">Reagent</option><option value="6">Projectile</option><option value="11">Quiver</option><option value="15">Miscellaneous</option></select>
+      <select id="a-quality" aria-label="Quality"><option value="">Quality</option><option value="1">Common or better</option><option value="2">Uncommon or better</option><option value="3">Rare or better</option><option value="4">Epic or better</option></select>
+      <select id="a-seller" aria-label="Who sells"><option value="">Every seller</option><option value="characters">Characters</option><option value="server">The server</option></select>
+      <button id="auctions-clear" disabled>Clear filters</button>
+      <p class="sub found" id="auctions-found" role="status"></p>
+    </div>
+    <table class="rows" id="auctions-table" hidden>
+      <thead><tr id="auctions-head"></tr></thead>
+      <tbody id="auctions-list"></tbody>
+    </table>
+    <p class="sub" id="auctions-more" style="text-align:center;min-height:24px"></p>
   </main>
   <main id="page-metrics" hidden>
     <div class="search">
@@ -294,7 +319,7 @@ function row(link, ...cells) {
 }
 const cell = (value, className = "") => el("td", { className }, value ?? "–");
 // Headings that sort: [key, text, class, title]; one without a key does not. Numbers begin with the highest, words with A.
-const words = ["name", "race", "class", "talents", "zone"];
+const words = ["name", "race", "class", "talents", "zone", "kind", "seller", "buyer"];
 function headings(node, columns, sorted, changed) {
   const focused = node.contains(document.activeElement) ? document.activeElement.dataset.key : "";
   node.replaceChildren(...columns.map(([key, text, className = "", title = ""]) => {
@@ -674,48 +699,51 @@ function characterSheet(c) {
   return sheet;
 }
 
-// The list: 100 at a time, the next ones as the end comes into view.
+// A list that loads 100 at a time, the next ones as the end comes into view. pageOf(n) gives {found, rows} for the n-th page,
+// key(row) what tells rows apart, draw(row) its line. The page has <name>-list, -table, -found and -more.
 const PAGE = 100;
+function endless(name, word, pageOf, key, draw, drawnAll = () => {}) {
+  let asked = 0, found = 0, pages = 0, drawn = "", loading = false;
+  // Reads the first pages again, all that are on show or as many as asked for.
+  async function browse(wanted = Math.max(1, pages)) {
+    const mine = ++asked;
+    loading = true;
+    try {
+      const got = await Promise.all(Array.from({ length: wanted }, (_, n) => pageOf(n)));
+      if (mine !== asked) return;
+      found = got[0].found;
+      pages = wanted;
+      // One that moves up between two answers may be in both.
+      const rows = [...new Map(got.flatMap(p => p.rows).map(r => [key(r), r])).values()];
+      const now = JSON.stringify([rows, word(), Math.floor(Date.now() / 60000)]), one = word();
+      $(name + "-found").textContent = found ? `${found.toLocaleString("en")} ${one}${found === 1 ? "" : "s"}` : `No ${one} matches.`;
+      $(name + "-table").hidden = !found;
+      if (drawn !== now) {
+        drawn = now;
+        const list = $(name + "-list"), at = list.contains(document.activeElement) && document.activeElement, focused = at && at.closest("tr").dataset.link;
+        list.replaceChildren(...rows.map(draw));
+        drawnAll();
+        if (focused) list.querySelector(`tr[data-link="${focused}"] ${at.localName}`)?.focus({ preventScroll: true });
+      }
+      $(name + "-more").textContent = pages * PAGE < found ? "Loading more…" : "";
+    } catch (e) { if (mine === asked) { drawn = ""; $(name + "-found").textContent = e.message; } }
+    finally { if (mine === asked) { loading = false; more(); } }
+  }
+  function more() {
+    const end = $(name + "-more").getBoundingClientRect();
+    if (!loading && drawn && !$("page-" + name).hidden && pages * PAGE < found && end.top < innerHeight + 800) browse(pages + 1);
+  }
+  addEventListener("scroll", more, { passive: true });
+  addEventListener("resize", more);
+  return { browse, anew() { scrollTo(0, 0); browse(1); }, again() { if (!loading) browse(); }, start() { if (!pages && !loading) browse(); } };  // anew: other rows, from the top
+}
 const sorting = { key: "level", down: true, ...JSON.parse(localStorage.getItem("characters-sort") || "{}") };
 headings($("characters-head"), [["name", "Name"], ["level", "Level"], ["race", "Race", "medium"], ["class", "Class"], ["talents", "Talents", "medium"], ["zone", "Zone"],
   ["gear", "Item level", "num wide", "Average item level of what it wears"], ["quests", "Quests done", "num wide"], ["deaths", "Deaths, 24 h", "num medium", "Deaths of world bots in the last 24 hours"],
   ["money", "Money", "num wide"], ["played", "Played", "num wide"], ["", "", "medium"]], sorting, () => { localStorage.setItem("characters-sort", JSON.stringify(sorting)); browseAnew(); });
-let listing = 0, found = 0, rows = [], pages = 0, drawn = "", loading = false;
-const pageOf = n => api(`/api/characters?who=${$("who").value}&faction=${$("faction").value}&race=${$("race").value}&class=${$("class").value}`
-  + `&sort=${sorting.key}&order=${sorting.down ? "desc" : "asc"}&from=${n * PAGE}&q=${encodeURIComponent($("characters-query").value)}`);
-// Reads the first pages again, all that are on show or as many as asked for.
-async function browse(wanted = Math.max(1, pages)) {
-  const mine = ++listing;
-  loading = true;
-  try {
-    const got = await Promise.all(Array.from({ length: wanted }, (_, n) => pageOf(n)));
-    if (mine !== listing) return;
-    found = got[0].found;
-    pages = wanted;
-    // Someone who gains a level between two answers may be in both.
-    rows = [...new Map(got.flatMap(p => p.characters).map(c => [c.id, c])).values()];
-    const key = JSON.stringify(rows);
-    $("characters-found").textContent = found ? `${found.toLocaleString("en")} character${found === 1 ? "" : "s"}` : "No character matches.";
-    $("characters-table").hidden = !found;
-    if (drawn !== key) {
-      drawn = key;
-      const list = $("characters-list"), at = list.contains(document.activeElement) && document.activeElement, focused = at && at.closest("tr").dataset.link;
-      list.replaceChildren(...rows.map(characterRow));
-      mark();
-      if (focused) list.querySelector(`tr[data-link="${focused}"] ${at.localName}`)?.focus({ preventScroll: true });
-    }
-    $("characters-more").textContent = pages * PAGE < found ? "Loading more…" : "";
-  } catch (e) { if (mine === listing) { drawn = ""; $("characters-found").textContent = e.message; } }
-  finally { if (mine === listing) { loading = false; more(); } }
-}
-function more() {
-  const end = $("characters-more").getBoundingClientRect();
-  if (!loading && drawn && !$("page-characters").hidden && pages * PAGE < found && end.top < innerHeight + 800) browse(pages + 1);
-}
-addEventListener("scroll", more, { passive: true });
-addEventListener("resize", more);
-// Other characters: from the top.
-function browseAnew() { scrollTo(0, 0); browse(1); }
+const characterList = endless("characters", () => "character", n => api(`/api/characters?who=${$("who").value}&faction=${$("faction").value}&race=${$("race").value}&class=${$("class").value}`
+  + `&sort=${sorting.key}&order=${sorting.down ? "desc" : "asc"}&from=${n * PAGE}&q=${encodeURIComponent($("characters-query").value)}`).then(p => ({ found: p.found, rows: p.characters })), c => c.id, characterRow, mark);
+const browseAnew = characterList.anew;
 function mark() {
   for (const row of $("characters-list").children) row.toggleAttribute("aria-current", row.dataset.link === current);
 }
@@ -725,11 +753,11 @@ async function route() {
   hideTip();
   leaveModel();
   current = seen = "";
-  const shown = ["characters", "metrics"].includes(page) ? page : "tests";
-  for (const name of ["tests", "characters", "metrics"]) $("page-" + name).hidden = name !== shown;
+  const shown = ["characters", "auctions", "metrics"].includes(page) ? page : "tests";
+  for (const name of ["tests", "characters", "auctions", "metrics"]) $("page-" + name).hidden = name !== shown;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + shown ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   clearTimeout(metricsTimer);
-  const opened = !!id && (shown === "metrics" ? id in LISTS : /^\w+$/.test(id));
+  const opened = !!id && (shown === "metrics" ? id in LISTS : shown === "auctions" ? GOODS.test(id) : /^\w+$/.test(id));
   if (!opened) $("sheet").close();
   else {
     $("sheet-note").hidden = true;
@@ -743,7 +771,8 @@ async function route() {
     else if (state) showTests();
     return;
   }
-  if (!pages && !loading) browse();
+  if (shown === "auctions") { auctionList().start(); auctionList().again(); if (opened) showGoods(id, mine); return; }
+  characterList.start();
   current = opened ? location.hash : "";
   mark();
   if (!opened) return;
@@ -769,7 +798,7 @@ $("sheet").oncancel = e => { e.preventDefault(); closeSheet(); };
 // The list and the opened character again every 15 seconds. Not while a tooltip is open or text is selected in it.
 setInterval(async () => {
   if (document.hidden || $("page-characters").hidden) return;
-  if (!loading && getSelection().isCollapsed) browse();
+  if (getSelection().isCollapsed) characterList.again();
   const sheet = $("sheet-body"), id = current.split("/")[1], mine = looked;
   if (!id || !seen) return;
   try {
@@ -793,6 +822,85 @@ $("characters-clear").onclick = () => {
   browseAnew();
 };
 $("characters-clear").disabled = !filtered();   // a reload can keep what was chosen
+// ---- auctions (panel_auctions.py) ----
+
+const HOUSES = { alliance: "Alliance", horde: "Horde", neutral: "Neutral" }, VIEWS = { sale: "For sale", listed: "Recently listed", sold: "Sold" };
+const GOODS = /^(alliance|horde|neutral)-\d{1,9}-\d{1,9}$/;
+const auctionSorts = { sale: { key: "name", down: false }, listed: { key: "at", down: true }, sold: { key: "at", down: true } };
+const at = { house: "alliance", view: "sale", ...JSON.parse(localStorage.getItem("auctions") || "{}") };
+const ago = t => { const m = Math.floor(Date.now() / 60000 - t / 60); return m < 1 ? "just now" : m < 60 ? `${m}m ago` : m < 1440 ? `${Math.floor(m / 60)}h ${m % 60}m ago` : `${Math.floor(m / 1440)}d ago`; };
+const left = t => { const m = Math.floor(t / 60 - Date.now() / 60000); return m < 1 ? "any moment" : m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`; };
+const moment = (t, shown, className) => el("td", { className, title: t ? new Date(t * 1000).toLocaleString() : "" }, t ? shown(t) : "–");
+const price = c => c ? money(Math.round(c)) : null;
+const goodsLink = (i, house = at.house) => `#auctions/${house}-${i.id}-${i.suffix}`;
+const goods = (i, n) => el("td", {}, el("span", { className: "goods " + i.quality }, tip(icon(i), i), el("a", { href: goodsLink(i) }, i.name), n > 1 && el("span", { className: "sub" }, "× " + n)));
+const kindOf = i => cell(i.kind ? `${i.class}, ${i.kind}` : i.class, "wide");
+// The server's own goods belong to nobody; a test's bot is gone when the test is over.
+const person = (p, none, className = "") => el("td", { className }, !p ? el("span", { className: "dim" }, none) : p.name ? el("a", { href: "#characters/" + p.id }, p.name) : el("span", { className: "dim" }, "Deleted character"));
+const OUTCOMES = { up: "For sale", sold: "Sold", expired: "Expired", withdrawn: "Withdrawn" };
+const AUCTION_VIEWS = {
+  sale: { word: "item", key: r => r.item.id + "-" + r.item.suffix, columns: [["name", "Item"], ["kind", "Type", "wide"], ["level", "Item level", "num wide"], ["pieces", "Pieces", "num"], ["auctions", "Auctions", "num medium"],
+      ["each", "Cheapest, each", "num", "The lowest buyout for one piece"], ["", "Sold by", "medium"], ["ends", "Next one ends in", "num medium"]],
+    draw: r => row(goodsLink(r.item), goods(r.item), kindOf(r.item), cell(r.item.level, "num wide"), cell(r.pieces.toLocaleString("en"), "num"), cell(r.auctions.toLocaleString("en"), "num medium"), cell(price(r.each), "num"),
+      cell(!r.theirs ? "The server" : r.theirs === r.auctions ? "Characters" : "Both", "medium" + (r.theirs ? "" : " dim")), moment(r.ends, left, "num medium")) },
+  listed: { word: "auction", key: r => r.id, columns: [["name", "Item"], ["kind", "Type", "wide"], ["level", "Item level", "num wide"], ["seller", "Seller", "medium"], ["price", "Buyout", "num"], ["each", "Each", "num medium"], ["at", "Listed", "num"], ["outcome", "State", "medium"]],
+    draw: r => row(goodsLink(r.item), goods(r.item, r.count), kindOf(r.item), cell(r.item.level, "num wide"), person(r.seller, "The server", "medium"), cell(price(r.buyout), "num"), cell(price(r.buyout / r.count), "num medium"), moment(r.listed, ago, "num"),
+      cell(OUTCOMES[r.outcome], "medium" + (r.outcome === "sold" ? " PASS" : r.outcome === "up" ? "" : " dim"))) },
+  sold: { word: "sale", key: r => r.id, columns: [["name", "Item"], ["kind", "Type", "wide"], ["level", "Item level", "num wide"], ["seller", "Seller", "medium"], ["buyer", "Buyer", "medium"], ["price", "Price", "num"], ["each", "Each", "num medium"], ["at", "Sold", "num"]],
+    draw: r => row(goodsLink(r.item), goods(r.item, r.count), kindOf(r.item), cell(r.item.level, "num wide"), person(r.seller, "The server", "medium"), person(r.buyer, "The server", "medium"), cell(price(r.price), "num"), cell(price(r.price / r.count), "num medium"), moment(r.ended, ago, "num")) } };
+let auctionsMade;
+function auctionList() { return auctionsMade ??= endless("auctions", () => AUCTION_VIEWS[at.view].word, auctionPage, r => AUCTION_VIEWS[at.view].key(r), r => AUCTION_VIEWS[at.view].draw(r)); }
+async function auctionPage(n) {
+  const { key, down } = auctionSorts[at.view];
+  const p = await api(`/api/auctions/${at.house}?view=${at.view}&kind=${$("a-kind").value}&quality=${$("a-quality").value}&seller=${$("a-seller").value}&sort=${key}&order=${down ? "desc" : "asc"}&from=${n * PAGE}&q=${encodeURIComponent($("a-query").value)}`);
+  if (!n) for (const b of $("a-house").children) b.title = `${p.houses[b.value].toLocaleString("en")} auctions`;
+  return p;
+}
+function auctionsAnew() {
+  localStorage.setItem("auctions", JSON.stringify(at));
+  for (const [id, of] of [["a-house", at.house], ["a-view", at.view]]) for (const b of $(id).children) b.setAttribute("aria-pressed", b.value === of);
+  headings($("auctions-head"), AUCTION_VIEWS[at.view].columns, auctionSorts[at.view], () => auctionList().anew());
+  $("auctions-clear").disabled = !["a-query", "a-kind", "a-quality", "a-seller"].some(id => $(id).value);
+  if (!$("page-auctions").hidden) auctionList().anew();
+}
+for (const [id, of, names] of [["a-house", "house", HOUSES], ["a-view", "view", VIEWS]])
+  $(id).append(...Object.entries(names).map(([value, name]) => el("button", { value, onclick: () => { at[of] = value; auctionsAnew(); } }, name)));
+$("a-query").oninput = () => { clearTimeout(pause); pause = setTimeout(auctionsAnew, 200); };
+for (const id of ["a-kind", "a-quality", "a-seller"]) $(id).onchange = auctionsAnew;
+$("auctions-clear").onclick = () => { for (const id of ["a-query", "a-kind", "a-quality", "a-seller"]) $(id).value = ""; auctionsAnew(); };
+
+// One kind of item over the page: every auction of it in that house and what was sold.
+async function showGoods(id, mine) {
+  const [house, item, suffix] = id.split("-");
+  let g;
+  try { g = await api(`/api/auctions/${house}/${item}-${suffix}`); }
+  catch (e) { if (mine === looked) $("sheet-body").replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); return; }
+  if (mine !== looked) return;
+  draw("sheet-body", [g, Math.floor(Date.now() / 60000)], () => {
+    const head = names => el("thead", {}, el("tr", {}, ...names.map(([t, c = ""]) => el("th", { className: c }, t))));
+    const more = (found, shown, what) => found > shown && el("p", { className: "sub" }, `${what} ${shown} of ${found.toLocaleString("en")} are shown.`);
+    return [el("div", { className: "sheet" }, el("h2", {}, el("span", { className: "goods " + g.item.quality }, tip(icon(g.item), g.item), g.item.name)),
+      el("p", { className: "sub" }, `${HOUSES[house]} auction house, item level ${g.item.level}`),
+      el("h3", {}, g.found ? `For sale (${g.found.toLocaleString("en")})` : "None for sale now"),
+      g.found > 0 && el("table", { className: "rows" }, head([["Pieces", "num"], ["Buyout", "num"], ["Each", "num"], ["Bid", "num medium"], ["Seller"], ["Ends in", "num"]]), el("tbody", {}, ...g.up.map(a => el("tr", {}, cell(a.count, "num"),
+        cell(price(a.buyout), "num"), cell(price(a.buyout / a.count), "num"), el("td", { className: "num medium" + (a.bid ? "" : " dim"), title: a.bidder?.name ? "By " + a.bidder.name : a.bid ? "" : "Nobody has bid; this is where bids start" }, price(a.bid || a.start) ?? "–"),
+        person(a.seller, "The server"), moment(a.ends, left, "num"))))),
+      more(g.found, g.up.length, "The cheapest"),
+      el("h3", {}, g.sales ? `Sold (${g.sales.toLocaleString("en")})` : "None sold yet"),
+      g.sales > 0 && el("table", { className: "rows" }, head([["Pieces", "num"], ["Price", "num"], ["Each", "num"], ["Seller", "medium"], ["Buyer"], ["When", "num"]]), el("tbody", {}, ...g.sold.map(a => el("tr", {}, cell(a.count, "num"),
+        cell(price(a.price), "num"), cell(price(a.price / a.count), "num"), person(a.seller, "The server", "medium"), person(a.buyer, "The server"), moment(a.ended, ago, "num"))))),
+      more(g.sales, g.sold.length, "The last"))];
+  });
+}
+// Again every 15 seconds, like the characters. Not while a tooltip is open or text is selected.
+setInterval(() => {
+  if (document.hidden || $("page-auctions").hidden || !getSelection().isCollapsed || $("tip").matches(":popover-open")) return;
+  auctionList().again();
+  const id = location.hash.split("/")[1];
+  if ($("sheet").open && id && GOODS.test(id)) showGoods(id, looked);
+}, 15000);
+auctionsAnew();
+
 // ---- metrics: the world bots, from their logs (panel_metrics.py), every minute ----
 
 const LISTS = { class: "Class", bot: "Most deaths", zone: "Where", cause: "Killed by", doing: "On the way to" };
