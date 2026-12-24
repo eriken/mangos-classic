@@ -376,7 +376,7 @@ function testSheet(a) {
   }
   // A test's bots are deleted when it ends, so only those of a running one can be looked at.
   if (a.party.length) sheet.append(el("h3", {}, "Party"), table(a.party.map(p => [
-    el("td", {}, running ? el("a", { href: "#characters/" + p.name }, p.name) : p.name, p.name === a.leader && " (leader)"),
+    el("td", {}, running ? el("a", { href: "#tests/character/" + p.name }, p.name) : p.name, p.name === a.leader && " (leader)"),
     el("td", {}, `Level ${p.level} ${p.race} ${p.class}`), el("td", {}, p.role)])));
   if (a.events.length) sheet.append(el("h3", {}, "What happened"), table(a.events.map(e => [
     el("td", { className: "dim", style: "width:70px" }, clock(e.at)), el("td", { style: "white-space:normal", className: e.kind === "death" ? "bad" : e.kind === "boss" ? "PASS" : "" }, e.text)])));
@@ -757,7 +757,8 @@ async function route() {
   for (const name of ["tests", "characters", "auctions", "metrics"]) $("page-" + name).hidden = name !== shown;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + shown ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   clearTimeout(metricsTimer);
-  const opened = !!id && (shown === "metrics" ? id in LISTS : shown === "auctions" ? GOODS.test(id) || (id === "character" && /^\w+$/.test(whom)) : /^\w+$/.test(id));
+  const character = shown === "characters" ? id : id === "character" ? whom : null;
+  const opened = character != null ? /^\w+$/.test(character) : !!id && (shown === "metrics" ? id in LISTS : shown === "auctions" ? GOODS.test(id) : /^(\d+|run)$/.test(id));
   if (!opened) $("sheet").close();
   else {
     $("sheet-note").hidden = true;
@@ -765,19 +766,20 @@ async function route() {
     $("sheet-body").replaceChildren(el("p", { className: "dim", style: "padding:20px" }, "Loading…"));
     if (!$("sheet").open) $("sheet").showModal();
   }
-  if (shown === "metrics") { showMetrics(); if (opened) showDeaths(id, decodeURIComponent(location.hash.split("/").slice(2).join("/")), mine); return; }
+  if (shown !== "characters" && character && opened) showCharacter(character, mine);
+  if (shown === "metrics") { showMetrics(); if (opened && !character) showDeaths(id, decodeURIComponent(location.hash.split("/").slice(2).join("/")), mine); return; }
   if (shown === "tests") {
     if (id === "run") { $("sheet-body").replaceChildren(runSheet()); $("query").focus(); search(); }
     else if (state) showTests();
     return;
   }
-  if (shown === "auctions") { auctionList().start(); auctionList().again(); if (opened) id === "character" ? showCharacter(whom, mine) : showGoods(id, mine); return; }
+  if (shown === "auctions") { auctionList().start(); auctionList().again(); if (opened && !character) showGoods(id, mine); return; }
   characterList.start();
   current = opened ? location.hash : "";
   mark();
-  if (opened) showCharacter(id, mine);
+  if (opened) showCharacter(character, mine);
 }
-// A character over the page: over the list of them, or over the auctions (#auctions/character/<number>).
+// A character over the page: over the list of them, or over the page with the link (#<page>/character/<number or name>).
 async function showCharacter(id, mine) {
   const sheet = $("sheet-body");
   try {
@@ -1007,10 +1009,10 @@ async function showDeaths(by, value, mine) {
   if (mine !== looked) return;
   $("sheet-body").replaceChildren(el("div", { className: "sheet" }, el("h2", {}, value || "Unknown"),
     el("p", { className: "sub" }, `${count(r.found, "death")} in the last ${spanned(+$("m-hours").value)}` + (r.found > r.deaths.length ? `; the last ${r.deaths.length} are shown` : ""),
-      r.bot && ". ", r.bot && el("a", { href: "#characters/" + r.bot }, "Open the character")),
+      r.bot && ". ", r.bot && el("a", { href: "#metrics/character/" + r.bot }, "Open the character")),
     r.found > 0 && el("table", { style: "margin-top:12px" }, el("thead", {}, el("tr", {}, ...["When", by !== "bot" && "Bot", by !== "zone" && "Where", "Killed by", "On the way to", "Attackers"].filter(Boolean)
       .map(t => el("th", { className: ["Where", "Attackers", "On the way to"].includes(t) ? "medium" : "", style: t === "Attackers" ? "" : "text-align:left;padding-left:0" }, t)))),
-      el("tbody", {}, ...r.deaths.map(d => el("tr", {}, cell(d.at), by !== "bot" && el("td", {}, el("a", { href: "#characters/" + d.id }, d.bot), el("span", { className: "sub" }, `  ${Math.floor(d.level)} ${d.class}`)),
+      el("tbody", {}, ...r.deaths.map(d => el("tr", {}, cell(d.at), by !== "bot" && el("td", {}, el("a", { href: "#metrics/character/" + d.id }, d.bot), el("span", { className: "sub" }, `  ${Math.floor(d.level)} ${d.class}`)),
         by !== "zone" && cell(d.zone, "medium"), cell(d.cause), cell(d.doing, "medium"), cell(d.attackers, "num medium")))))));
   $("sheet-scroll").scrollTop = 0;
 }
@@ -1020,7 +1022,7 @@ route();
 
 refresh().then(() => {
   search();
-  if (/^#(characters|auctions\/character)\//.test(location.hash)) route();  // again, now that it is known who is in a test
+  if (/^#(characters|\w+\/character)\//.test(location.hash)) route();  // again, now that it is known who is in a test
 });
 </script>
 </body>

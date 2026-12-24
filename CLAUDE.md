@@ -136,7 +136,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   its bots' sheets; the framework deletes them when the test ends. Every heading sorts, over all characters
   (`SORTS` in `panel_data.py`); `overview()` therefore works out every match for each page.
 - The Tests and Metrics pages look and work alike: filters on one line, rows, and a row's details over the page (`#tests/<id>`,
-  `#tests/run`, `#metrics/<class|bot|zone|cause|doing>/<value>`), all in the one dialog `#sheet`.
+  `#tests/run`, `#metrics/<class|bot|zone|cause|doing>/<value>`), all in the one dialog `#sheet`. A character linked from another page opens over that page
+  (`#<page>/character/<number or name>`).
 - The Auctions page (`panel_auctions.py`) shows the three houses: what is for sale, what was listed and what was sold. The game
   forgets an auction once it is over, so the server keeps the table `auction_history` (`singleplayer/sql/characters/auction_history.sql`;
   written in `AuctionEntry::SaveToDB` and `DeleteFromDB`), since 2026-12-24, 14 days back. Lists that load as they are scrolled: `endless()` in `panel.html`.
