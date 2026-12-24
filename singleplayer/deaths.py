@@ -67,28 +67,6 @@ def recent(hours=24):
     return dict.fromkeys(names, 0) | collections.Counter(d["bot"] for d in read_deaths(names)[0] if d["at"] >= start)
 
 
-def metrics(windows=(1, 6, 12, 24), top=5):
-    """For the panel: per window of hours, the world bot deaths, per hour and per bot a day, over the part of the
-    window the log covers; and the most frequent bots, zones and causes of the longest window."""
-    names = world_bots()
-    deaths, begins = read_deaths(names)
-    now = datetime.datetime.now()
-    out = {"bots": len(names), "log_begins": begins.strftime("%Y-%m-%d %H:%M") if begins else None, "windows": []}
-    for hours in windows:
-        start = now - datetime.timedelta(hours=hours)
-        covered = (now - max(start, begins)).total_seconds() / 3600 if begins else 0
-        n = sum(1 for d in deaths if d["at"] >= start)
-        out["windows"].append({"hours": hours, "deaths": n, "covered": round(covered, 2),
-                               "per_hour": round(n / covered, 2) if covered > 0 else None,
-                               "per_bot_day": round(n / covered / len(names) * 24, 3) if covered > 0 and names else None})
-    start = now - datetime.timedelta(hours=max(windows))
-    recent = [d for d in deaths if d["at"] >= start]
-    for key, field in (("bots", lambda d: f"{d['bot']} ({d['level']} {d['class']})"), ("zones", lambda d: d["zone"]),
-                       ("causes", lambda d: d["cause"])):
-        out["top_" + key] = collections.Counter(field(d) for d in recent).most_common(top)
-    return out
-
-
 def main():
     p = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     p.add_argument("--hours", type=float)

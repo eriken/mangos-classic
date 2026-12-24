@@ -13,6 +13,10 @@ import deaths  # singleplayer/deaths.py
 from panel_art import Client, Looks
 
 PAGE = 100  # characters per request
+SORTS = {"name": lambda c: c["name"].lower(), "level": lambda c: (c["level"], c["xp"]), "race": lambda c: c["race"], "class": lambda c: c["class"],
+         "talents": lambda c: max(c["talents"], key=lambda t: t["points"])["name"] if any(t["points"] for t in c["talents"]) else None,
+         "zone": lambda c: c["zone"] or None, "gear": lambda c: c["gear"], "quests": lambda c: c["quests"], "deaths": lambda c: c["deaths"],
+         "money": lambda c: c["money"], "played": lambda c: c["played"]}  # what the list can be sorted by
 FACTION_RACES = {"alliance": (1, 3, 4, 7), "horde": (2, 5, 6, 8)}
 
 QUALITIES = ["poor", "common", "uncommon", "rare", "epic", "legendary", "artifact"]
@@ -102,7 +106,7 @@ class Data:
 
     # ---- characters ----
 
-    def characters(self, query, who, race="", klass="", faction="", start=0):
+    def characters(self, query, who, race="", klass="", faction="", start=0, sort="level", down=True):
         """A page of the characters that match, from the start-th on, and how many match."""
         # Test bots are on the random-bot accounts too; like in deaths.py they stay out of the list. A running test's
         # party still links to their sheets.
@@ -119,12 +123,17 @@ class Data:
             where.append("c.race IN (%s)" % ", ".join(map(str, FACTION_RACES[faction])))
         rows = self.query(
             "SELECT c.guid, c.name, c.race, c.class, c.level, c.online, c.map, c.zone, c.xp, c.money, c.totaltime,"
-            " a.username LIKE 'RNDBOT%%' AS bot, x.xp_for_next_level AS needed, COUNT(*) OVER () AS found FROM classiccharacters.characters c"
+            " a.username LIKE 'RNDBOT%%' AS bot, x.xp_for_next_level AS needed FROM classiccharacters.characters c"
             " LEFT JOIN classicrealmd.account a ON a.id = c.account"
             " LEFT JOIN classicmangos.player_xp_for_level x ON x.lvl = c.level"
-            " WHERE c.deleteDate IS NULL AND %s ORDER BY c.level DESC, bot, c.online DESC, c.name LIMIT %d OFFSET %d"
-            % (" AND ".join(where), PAGE, start))
-        return {"found": int(rows[0]["found"]) if rows else 0, "characters": self.overview(rows) if rows else []}
+            " WHERE c.deleteDate IS NULL AND %s ORDER BY c.name" % " AND ".join(where))
+        # Most of what can be sorted by is worked out here, so all are, for each page.
+        found = self.overview(rows) if rows else []
+        key = SORTS.get(sort, SORTS["level"])
+        known = [c for c in found if key(c) is not None]
+        known.sort(key=key, reverse=down)  # keeps the order of names among equals
+        shown = known + [c for c in found if key(c) is None]  # those without one come last either way
+        return {"found": len(shown), "characters": shown[start:start + PAGE]}
 
     def overview(self, rows):
         """What a row of the list says about each."""

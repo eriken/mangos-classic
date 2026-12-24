@@ -131,7 +131,13 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   (`#characters/<number or name>`). It only reads: gear, bags, talents, skills and reputation from the databases
   (an online character as last saved), names and spell texts from the dbc files. The core does not store
   character stats (`character_stats` is empty), so they are not shown. A running test's party links to
-  its bots' sheets; the framework deletes them when the test ends.
+  its bots' sheets; the framework deletes them when the test ends. Every heading sorts, over all characters
+  (`SORTS` in `panel_data.py`); `overview()` therefore works out every match for each page.
+- The Tests and Metrics pages look and work alike: filters on one line, rows, and a row's details over the page (`#tests/<id>`,
+  `#tests/run`, `#metrics/<class|bot|zone|cause|doing>/<value>`), all in the one dialog `#sheet`.
+- The Metrics page (`panel_metrics.py`) is about the world bots: deaths, repeats, fights lost alone, levels and potions, each
+  beside the period before, by class, bot, zone, killer and errand. The first 100 bots and the newer ones can be
+  told apart (by guid): new waves die a lot at level 1 and would hide a change among the others.
 - Accounts: upstream's seeded local test accounts, password equal to the name: `ADMINISTRATOR` (GM
   level 3), `GAMEMASTER`, `MODERATOR`, `PLAYER`.
 - Play: `cd <root>/benilla && WOW_DATA=/path/to/WoW/Data cargo run --release -p benilla`.

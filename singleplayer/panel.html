@@ -24,7 +24,7 @@
 [hidden] { display: none !important; }
 body { margin: 0; background: var(--bg); color: var(--text); font: 15px/1.5 system-ui, sans-serif; }
 header { background: var(--card); border-bottom: 1px solid var(--line); }
-.wrap { max-width: 1200px; margin: 0 auto; padding: 16px 24px; }
+.wrap { max-width: 1900px; margin: 0 auto; padding: 16px 24px; }
 header .wrap { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
 header .status { flex: 1; min-width: 220px; }
 h1 { font-size: 17px; margin: 0; }
@@ -34,9 +34,6 @@ h2 span { color: var(--dim); font-weight: 400; }
 .dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; background: var(--dim); margin-right: 8px; }
 .dot.running { background: var(--good); }
 .dot.starting, .dot.stopping, .dot.restarting { background: var(--warn); }
-main { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 32px; }
-@media (max-width: 860px) { main { grid-template-columns: minmax(0, 1fr); } }
-section + section { margin-top: 28px; }
 button { font: inherit; font-size: 14px; padding: 5px 12px; border-radius: 6px; border: 1px solid var(--line);
   background: var(--card); color: var(--text); cursor: pointer; white-space: nowrap; }
 button:hover:not(:disabled) { border-color: var(--accent); }
@@ -69,42 +66,59 @@ details > summary:hover .name { color: var(--accent); }
 .more td { padding: 2px 18px 2px 0; vertical-align: top; }
 .more a, .sheet .sub a { color: var(--accent); }
 .more .time { font-variant-numeric: tabular-nums; color: var(--dim); white-space: nowrap; }
-.search { display: flex; gap: 8px; margin-bottom: 8px; }
-.search input[type=search] { flex: 1; min-width: 0; }
+.search { display: flex; gap: 8px; }
 .search label { display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .search input[type=number] { width: 60px; }
-#tests { max-height: 70vh; overflow-y: auto; }
 nav { display: flex; gap: 4px; margin-right: 12px; }
 nav a { color: var(--dim); text-decoration: none; padding: 4px 10px; border-radius: 6px; }
 nav a:hover { color: var(--text); }
 nav a[aria-current] { color: var(--text); background: var(--bg); font-weight: 600; }
 select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-radius: 6px; background: var(--card); color: var(--text); }
-/* The characters use the whole window: a row for each. */
-body:has(#page-characters:not([hidden])) .wrap { max-width: 1900px; }
-#page-characters { display: block; }
-#page-characters .search { flex-wrap: wrap; margin-bottom: 14px; }
-#page-characters input[type=search] { flex: 0 1 280px; }
-#characters-found { margin: 0 0 0 auto; align-self: center; }
-#characters-table { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums; }
-#characters-table th { position: sticky; top: 0; z-index: 1; background: var(--card); border-bottom: 1px solid var(--line); color: var(--dim); font-size: 13px; font-weight: 600;
+/* Every page uses the whole window: filters on one line, then rows that open over it. */
+.search { flex-wrap: wrap; align-items: center; margin-bottom: 14px; }
+.search input[type=search] { flex: 0 1 280px; }
+.search .found { margin: 0 0 0 auto; align-self: center; }
+.rows { border-collapse: separate; border-spacing: 0; width: 100%; background: var(--card); border: 1px solid var(--line); border-radius: 8px; font-variant-numeric: tabular-nums; }
+.rows th { position: sticky; top: 0; z-index: 1; background: var(--card); box-shadow: inset 0 -1px var(--line); color: var(--dim); font-size: 13px; font-weight: 600;
   text-align: left; padding: 9px 12px; white-space: nowrap; }
-#characters-table th:first-child { border-top-left-radius: 8px; } #characters-table th:last-child { border-top-right-radius: 8px; }
-#characters-table td { padding: 7px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
-#characters-table tr:first-child td { border-top: 0; }
-#characters-table .num { text-align: right; }
-#characters-table tbody tr { cursor: pointer; }
-#characters-table tbody tr:hover, #characters-table tr[aria-current] { background: var(--bg); }
-#characters-table a { color: inherit; font-weight: 600; text-decoration: none; }
-#characters-table .dot { width: 8px; height: 8px; }
+.rows th button { all: unset; cursor: pointer; } .rows th button:hover { color: var(--text); } .rows th button:focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+.rows th[aria-sort] { color: var(--text); }
+.rows th:first-child { border-top-left-radius: 8px; } .rows th:last-child { border-top-right-radius: 8px; }
+.rows td { padding: 7px 12px; border-top: 1px solid var(--line); white-space: nowrap; }
+.rows tr:first-child td { border-top: 0; }
+.rows .num { text-align: right; }
+.rows tbody tr[data-link] { cursor: pointer; }
+.rows tbody tr[data-link]:hover, .rows tr[aria-current] { background: var(--bg); }
+.rows a { color: inherit; font-weight: 600; text-decoration: none; }
+.rows .dot { width: 8px; height: 8px; }
 .level { display: inline-block; min-width: 2ch; text-align: right; }
 .xp { display: inline-block; width: 54px; height: 5px; border-radius: 3px; background: var(--line); margin-left: 9px; vertical-align: middle; overflow: hidden; }
 .xp i { display: block; height: 100%; background: var(--accent); }
 @media (max-width: 1100px) { .wide { display: none; } }
-@media (max-width: 760px) { .medium { display: none; } #characters-table th, #characters-table td { padding-left: 8px; padding-right: 8px; }
-  #characters-table td { white-space: normal; } .xp { display: none; } }
-.metrics { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-@media (max-width: 860px) { .metrics { grid-template-columns: minmax(0, 1fr); } }
-.metrics section + section { margin-top: 0; }
+@media (max-width: 760px) { .medium { display: none; } .rows th, .rows td { padding-left: 8px; padding-right: 8px; }
+  .rows td { white-space: normal; } .xp { display: none; } }
+.rows td.actions { text-align: right; padding-top: 4px; padding-bottom: 4px; } .rows td.actions button { padding: 2px 10px; margin-left: 6px; }
+.rows .name { font-size: 13px; }
+/* Metrics: the figures first, then charts of one measure each, then rows. */
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 14px; margin-bottom: 14px; }
+.card { background: var(--card); border: 1px solid var(--line); border-radius: 8px; padding: 14px 16px; min-width: 0; }
+.card h2 { margin: 0 0 2px; } .card > .sub { margin: 0 0 12px; }
+.tile .sub { margin: 0; } .tile b { display: block; font-size: 28px; line-height: 1.25; font-weight: 600; }
+.charts { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; }
+@media (max-width: 1100px) { .charts { grid-template-columns: minmax(0, 1fr); } }
+.lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
+.lists .rows td { white-space: normal; }
+.plot { position: relative; height: 180px; margin-left: 34px; border-bottom: 1px solid var(--dim); }
+.plot .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
+.plot .grid span { position: absolute; right: calc(100% + 7px); top: -9px; font-size: 12px; color: var(--dim); white-space: nowrap; }
+.plot .bars, .ticks { display: flex; gap: 2px; }
+.plot .bars { position: absolute; inset: 0; }
+.plot .bar { flex: 1; min-width: 0; height: 100%; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; }
+.plot .bar i { flex: none; width: 100%; max-width: 40px; background: var(--accent); border-radius: 4px 4px 0 0; }
+.plot .bar span { font-size: 12px; font-variant-numeric: tabular-nums; }
+.plot .bar:hover, .plot .bar:focus-visible { background: color-mix(in srgb, var(--accent) 12%, transparent); outline: 0; }
+.ticks { margin: 5px 0 0 34px; font-size: 12px; color: var(--dim); }
+.ticks span { flex: 1; min-width: 0; white-space: nowrap; display: flex; justify-content: center; }
 .sheet th { text-align: right; font-weight: 600; padding: 4px 0 4px 14px; font-size: 14px; }
 .sheet th:first-child { text-align: left; padding-left: 0; }
 .sheet td.num { padding-left: 14px; }
@@ -117,7 +131,7 @@ body:has(#page-characters:not([hidden])) .wrap { max-width: 1900px; }
 .sheet td { padding: 4px 14px 4px 0; vertical-align: top; border-top: 1px solid var(--line); }
 .sheet td:first-child { white-space: nowrap; }
 .sheet td.num { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.sheet a { text-decoration: none; }
+.sheet a { color: var(--accent); text-decoration: none; }
 .sheet a:hover { text-decoration: underline; }
 .columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 32px; }
 .effect { color: var(--good); }
@@ -160,19 +174,22 @@ body:has(#page-characters:not([hidden])) .wrap { max-width: 1900px; }
 @container (max-width: 520px) { .slots.hands .label { display: none; } }
 .pack { display: flex; flex-wrap: wrap; gap: 5px; }
 .sheet td .up { color: var(--good); font-size: 13px; }
-#tip { position: fixed; z-index: 5; width: max-content; max-width: 320px; pointer-events: none; color-scheme: dark; color: var(--text); background: #14171cf5; border: 1px solid #555b66;
+#tip { position: fixed; inset: auto; margin: 0; width: max-content; max-width: 320px; pointer-events: none; color-scheme: dark; color: var(--text); background: #14171cf5; border: 1px solid #555b66;
   border-radius: 6px; padding: 10px 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 24px rgb(0 0 0 / .4); }
 #tip b { font-size: 15px; } #tip p { margin: 2px 0; }
 dialog { border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--text); padding: 20px; }
 #confirm { max-width: 420px; }
 dialog::backdrop { background: rgb(0 0 0 / .45); }
 #confirm div { display: flex; justify-content: flex-end; gap: 8px; }
-#character { width: min(1100px, calc(100vw - 32px)); max-width: none; height: calc(100dvh - 48px); max-height: none; padding: 0; overflow: hidden; }
-#character-scroll { height: 100%; overflow-y: auto; overscroll-behavior: contain; }
-#character .sheet { border: 0; border-radius: 0; }
-#character .who { padding-right: 44px; }
-#character-close { position: absolute; top: 14px; right: 14px; z-index: 1; width: 34px; height: 34px; padding: 0; font-size: 20px; line-height: 1; }
-#character .notice { margin: 20px 60px 20px 20px; }
+#sheet { width: min(1100px, calc(100vw - 32px)); max-width: none; max-height: none; padding: 0; overflow: hidden; }
+#sheet-scroll { min-height: min(420px, calc(100dvh - 48px)); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; }
+#sheet .sheet { border: 0; border-radius: 0; }
+#sheet .who { padding-right: 44px; }
+#sheet .sheet > h2 { padding-right: 44px; overflow-wrap: anywhere; } #sheet .sheet .facts { margin: 6px 0; align-items: center; } #sheet .facts > :first-child { flex-basis: auto; }
+#sheet .rows td { padding: 6px 12px; }
+#sheet .sheet > .search { margin-top: 14px; }
+#sheet-close { position: absolute; top: 14px; right: 14px; z-index: 1; width: 34px; height: 34px; padding: 0; font-size: 20px; line-height: 1; }
+#sheet .notice { margin: 20px 60px 20px 20px; }
 </style>
 </head>
 <body>
@@ -188,31 +205,29 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
   <div class="notice" id="problem" role="alert" hidden></div>
   <div class="notice" id="queued" role="status" hidden></div>
   <main id="page-tests">
-    <div>
-      <section><h2>Running <span id="running-count"></span></h2><div class="list" id="running"></div></section>
-      <section id="waiting-section" hidden><div class="top"><h2 style="flex:1">Waiting <span id="waiting-count"></span></h2>
-        <button id="cancel-all">Cancel all</button></div><div class="list" id="waiting"></div></section>
-      <section><h2>Finished <span id="finished-count"></span></h2><div class="list" id="finished"></div></section>
+    <div class="search">
+      <input type="search" id="tests-query" placeholder="Search by test or bot" aria-label="Search tests">
+      <select id="tests-state" aria-label="Which tests"><option value="">Every state</option><option value="running">Running</option><option value="waiting">Waiting</option><option value="PASS">Passed</option><option value="other">Not passed</option></select>
+      <button id="run-test" class="main">Run a test</button>
+      <button id="cancel-all" hidden>Cancel all waiting</button>
+      <p class="sub found" id="tests-found" role="status"></p>
     </div>
-    <section>
-      <h2>Run a test</h2>
-      <div class="search">
-        <input type="search" id="query" placeholder="Search, e.g. ragefire boss" aria-label="Search tests">
-        <label>Times <input type="number" id="times" min="1" max="20" value="1"></label>
-      </div>
-      <p class="dim" id="found" style="margin:0 0 8px;font-size:14px"></p>
-      <div class="list" id="tests"></div>
-    </section>
+    <table class="rows" id="tests-table" hidden>
+      <thead><tr><th>Test</th><th>State</th><th class="medium">Led by</th><th class="wide">Latest</th><th class="num wide">Bosses</th><th class="num medium">Alive</th><th class="num medium">Deaths</th><th class="num">Time</th><th class="num wide">Queued</th><th></th></tr></thead>
+      <tbody id="tests-list"></tbody>
+    </table>
+    <p class="sub" id="tests-none" hidden></p>
   </main>
-  <main id="page-metrics" class="metrics" hidden>
-    <section>
-      <h2>World bot deaths</h2>
-      <div class="sheet" id="metrics-deaths"><p class="dim">Loading…</p></div>
-    </section>
-    <section>
-      <h2>The last <span id="metrics-span"></span></h2>
-      <div class="sheet" id="metrics-top"></div>
-    </section>
+  <main id="page-metrics" hidden>
+    <div class="search">
+      <select id="m-hours" aria-label="How far back"><option value="1">Last hour</option><option value="6">Last 6 hours</option><option value="24" selected>Last 24 hours</option><option value="72">Last 3 days</option></select>
+      <select id="m-group" aria-label="Which bots"><option value="">All bots</option><option value="first">The first 100</option><option value="later">Newer bots</option></select>
+      <select id="m-faction" aria-label="Faction"><option value="">Faction</option><option value="alliance">Alliance</option><option value="horde">Horde</option></select>
+      <select id="m-class" aria-label="Class"></select>
+      <button id="metrics-clear" disabled>Clear filters</button>
+      <p class="sub found" id="metrics-found" role="status"></p>
+    </div>
+    <div id="metrics-body"></div>
   </main>
   <main id="page-characters" hidden>
       <div class="search">
@@ -222,22 +237,20 @@ dialog::backdrop { background: rgb(0 0 0 / .45); }
         <select id="race" aria-label="Race"><option value="">Race</option><option value="3">Dwarf</option><option value="7">Gnome</option><option value="1">Human</option><option value="4">Night Elf</option><option value="2">Orc</option><option value="6">Tauren</option><option value="8">Troll</option><option value="5">Undead</option></select>
         <select id="class" aria-label="Class"><option value="">Class</option><option value="11">Druid</option><option value="3">Hunter</option><option value="8">Mage</option><option value="2">Paladin</option><option value="5">Priest</option><option value="4">Rogue</option><option value="7">Shaman</option><option value="9">Warlock</option><option value="1">Warrior</option></select>
         <button id="characters-clear" disabled>Clear filters</button>
-        <p class="sub" id="characters-found" role="status"></p>
+        <p class="sub found" id="characters-found" role="status"></p>
       </div>
-      <table id="characters-table" hidden>
-        <thead><tr><th>Name</th><th>Level</th><th class="medium">Race</th><th>Class</th><th class="medium">Talents</th><th>Zone</th>
-          <th class="num wide" title="Average item level of what it wears">Item level</th><th class="num wide">Quests done</th>
-          <th class="num medium" title="Deaths of world bots in the last 24 hours">Deaths, 24 h</th><th class="num wide">Money</th><th class="num wide">Played</th></tr></thead>
+      <table class="rows" id="characters-table" hidden>
+        <thead><tr id="characters-head"></tr></thead>
         <tbody id="characters-list"></tbody>
       </table>
       <p class="sub" id="characters-more" style="text-align:center;min-height:24px"></p>
   </main>
 </div>
-<dialog id="character" aria-label="Character">
-  <button id="character-close" aria-label="Close">×</button>
-  <div id="character-scroll"><div id="character-note" class="notice" role="status" hidden></div><div id="characters-sheet"></div></div>
-  <div id="tip" role="tooltip" hidden></div>
+<dialog id="sheet" aria-label="Details">
+  <button id="sheet-close" aria-label="Close">×</button>
+  <div id="sheet-scroll"><div id="sheet-note" class="notice" role="status" hidden></div><div id="sheet-body"></div></div>
 </dialog>
+<div id="tip" role="tooltip" popover="manual"></div>
 <dialog id="confirm"><p id="confirm-text" style="margin-top:0"></p>
   <div><button id="confirm-no">Keep it running</button><button id="confirm-yes" class="danger"></button></div></dialog>
 
@@ -253,7 +266,7 @@ function el(tag, props, ...children) {
 const testName = text => el("span", { className: "name" }, ...text.split(/(?<=_)/).flatMap(part => [part, el("wbr")]));
 const clock = s => s == null ? "" : Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0");
 const count = (n, word) => n + " " + word + (n === 1 ? "" : "s");
-let state = null, open = new Set(), shown = {};
+let state = null, drawnKeys = {};
 
 async function api(path, body) {
   const answer = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json", "X-Panel": "1" }, body: JSON.stringify(body) });
@@ -265,47 +278,126 @@ async function api(path, body) {
 // Redraw a list only when its data changed, so that scrolling and focus survive.
 function draw(id, data, nodes) {
   const key = JSON.stringify(data);
-  if (shown[id] === key) return;
-  shown[id] = key;
+  if (drawnKeys[id] === key) return;
+  drawnKeys[id] = key;
   $(id).replaceChildren(...nodes());
 }
 
-function attempt(a) {
-  const now = a.now, running = a.state === "running", facts = [];
-  if (a.queued) facts.push(el("span", { className: "dim" }, `Queued ${a.queued}` + (a.started ? `, started ${a.started}` : "")));
+// A row that opens something over the page; the link in it does the same from the keyboard.
+function row(link, ...cells) {
+  const node = el("tr", {}, ...cells);
+  node.dataset.link = link;
+  node.onclick = e => { if (!e.target.closest("a, button") && getSelection().isCollapsed) location.hash = link; };
+  return node;
+}
+const cell = (value, className = "") => el("td", { className }, value ?? "–");
+// Headings that sort: [key, text, class, title]. Numbers begin with the highest, words with A.
+const words = ["name", "race", "class", "talents", "zone"];
+function headings(node, columns, sorted, changed) {
+  const focused = node.contains(document.activeElement) ? document.activeElement.dataset.key : "";
+  node.replaceChildren(...columns.map(([key, text, className = "", title = ""]) => {
+    const on = sorted.key === key, button = el("button", { onclick: () => {
+      Object.assign(sorted, on ? { down: !sorted.down } : { key, down: !words.includes(key) });
+      headings(node, columns, sorted, changed);
+      changed();
+    } }, text + (on ? sorted.down ? " ↓" : " ↑" : ""));
+    button.dataset.key = key;
+    const th = el("th", { className, title }, button);
+    th.scope = "col";
+    if (on) th.setAttribute("aria-sort", sorted.down ? "descending" : "ascending");
+    return th;
+  }));
+  if (focused) node.querySelector(`[data-key="${focused}"]`)?.focus();
+}
+
+// ---- tests ----
+
+const VERDICTS = { PASS: "Passed", FAIL: "Failed", ABORT: "Aborted", STOPPED: "Stopped", CANCELLED: "Cancelled" };
+const stateOf = a => a.state === "running" ? el("span", {}, el("span", { className: "dot running" }), "Running") : el("span", { className: "verdict " + a.verdict }, VERDICTS[a.verdict] || a.verdict);
+function doing(a) {
+  if (a.state !== "running") return a.message;
+  const now = a.now;
+  const what = now.killed ? `${now.killed} killed` : a.elapsed == null ? a.step
+    : now.target ? `${now.fighting ? "Fighting" : "Targeting"} ${now.target} (${now.target_hp}%)` : now.fighting ? "Fighting" : "Not fighting";
+  return what + (now.goal != null ? `, ${now.goal} yd to go` : "");
+}
+const testButtons = a => a.state === "running" ? [el("button", { title: "Spectate this party in benilla", onclick: () => watch(a.leader) }, "Watch"),
+  el("button", { title: "End this test now", onclick: () => stopTest(a) }, "Cancel")] : [];
+function testRow(a) {
+  const now = a.now, running = a.state === "running", link = "#tests/" + a.id;
+  const said = cell(doing(a), "wide sub");
+  said.style.cssText = "white-space:normal;max-width:520px";
+  const name = el("a", { href: link }, testName(a.test));
+  const node = row(link, cell(name), cell(stateOf(a)), cell(a.leader, "medium"), said,
+    cell(a.boss_count ? `${a.bosses.length} of ${a.boss_count}` : null, "num wide"),
+    cell(running && now.size ? `${now.alive} of ${now.size}` : null, "num medium" + (now.alive < now.size ? " bad" : "")),
+    cell(String(a.deaths), "num medium"), cell(testClock(a, running), "num"), cell(a.queued, "num wide"), cell("", "actions"));
+  node.lastChild.append(...testButtons(a));
+  node.firstChild.style.whiteSpace = "normal";
+  return node;
+}
+function testSheet(a) {
+  const now = a.now, running = a.state === "running", sheet = el("div", { className: "sheet" }, el("h2", {}, testName(a.test)));
+  const facts = [stateOf(a), testClock(a, running), "Led by " + a.leader, a.queued && `Queued ${a.queued}` + (a.started ? `, started ${a.started}` : ""),
+    running && now.size && `${now.alive} of ${now.size} alive`, a.deaths > 0 && count(a.deaths, "death")];
+  sheet.append(el("div", { className: "facts" }, ...facts.filter(Boolean).map(f => el("span", {}, f)), ...testButtons(a)), el("p", {}, doing(a) || ""));
   if (a.boss_count) {
     const pips = el("span", { className: "pips" });
     for (let i = 0; i < a.boss_count; i++) pips.append(el("i", { className: i < a.bosses.length ? "on" : "" }));
-    facts.push(el("span", {}, pips, `${a.bosses.length} of ${a.boss_count} bosses`));
+    sheet.append(el("p", {}, pips, `${a.bosses.length} of ${a.boss_count} bosses`));
   }
-  if (running && now.size) facts.push(el("span", { className: now.alive < now.size ? "bad" : "" }, `${now.alive} of ${now.size} alive`));
-  if (a.deaths) facts.push(el("span", {}, count(a.deaths, "death")));
-  if (running) {
-    let doing = a.step;
-    if (now.killed) doing = `${now.killed} killed`;
-    else if (a.elapsed != null) doing = now.target ? `${now.fighting ? "Fighting" : "Targeting"} ${now.target} (${now.target_hp}%)` : now.fighting ? "Fighting" : "Not fighting";
-    facts.push(el("span", { className: "dim" }, doing));
-    if (now.goal != null) facts.push(el("span", { className: "dim" }, `${now.goal} yd to go`));
-  }
-  const more = el("div", { className: "more" });
-  if (a.party.length) more.append(el("table", {}, ...a.party.map(p => el("tr", {},
-    // A test's bots are deleted when it ends, so only those of a running one can be looked at.
+  // A test's bots are deleted when it ends, so only those of a running one can be looked at.
+  if (a.party.length) sheet.append(el("h3", {}, "Party"), table(a.party.map(p => [
     el("td", {}, running ? el("a", { href: "#characters/" + p.name }, p.name) : p.name, p.name === a.leader && " (leader)"),
-    el("td", { className: "dim" }, `${p.level} ${p.race} ${p.class}`), el("td", { className: "dim" }, p.role)))));
-  if (a.events.length) more.append(el("table", {}, ...a.events.map(e => el("tr", {},
-    el("td", { className: "time" }, clock(e.at)), el("td", { className: e.kind === "death" ? "bad" : e.kind === "boss" ? "PASS" : "" }, e.text)))));
-  if (!more.childNodes.length) more.append(el("span", { className: "dim" }, "No party or events logged yet."));
-  const node = el("details", { open: open.has(a.id) },
-    el("summary", {},
-      el("div", { className: "top" }, testName(a.test),
-        !running && el("span", { className: "verdict " + a.verdict }, a.verdict),
-        testClock(a, running),
-        running && el("button", { title: "Spectate this party in benilla", onclick: e => { e.preventDefault(); watch(a.leader); } }, "Watch"),
-        running && el("button", { title: "End this test now", onclick: e => { e.preventDefault(); stopTest(a); } }, "Cancel")),
-      el("div", { className: "facts" },
-        el("span", { className: "dim" }, "Led by " + a.leader + (running || !a.message ? "" : ": " + a.message)), ...facts)),
-    more);
-  node.addEventListener("toggle", () => node.open ? open.add(a.id) : open.delete(a.id));
+    el("td", {}, `Level ${p.level} ${p.race} ${p.class}`), el("td", {}, p.role)])));
+  if (a.events.length) sheet.append(el("h3", {}, "What happened"), table(a.events.map(e => [
+    el("td", { className: "dim", style: "width:70px" }, clock(e.at)), el("td", { style: "white-space:normal", className: e.kind === "death" ? "bad" : e.kind === "boss" ? "PASS" : "" }, e.text)])));
+  if (!a.party.length && !a.events.length) sheet.append(el("p", { className: "sub" }, "No party or events logged yet."));
+  return sheet;
+}
+// What the page shows of the state: the rows, and the test that is open over it.
+function showTests() {
+  const s = state, only = $("tests-state").value, sought = $("tests-query").value.toLowerCase().replaceAll("_", " ").split(/\s+/).filter(Boolean);
+  const waiting = new Map();
+  for (const { test, queued } of s.waiting) waiting.set(test, [...(waiting.get(test) || []), queued]);
+  const matches = (...texts) => sought.every(w => texts.join(" ").toLowerCase().replaceAll("_", " ").includes(w));
+  const wanted = a => (!only || (only === "running" ? a.state === "running" : a.state === "done" && (a.verdict === "PASS") === (only === "PASS")) && only !== "waiting")
+    && matches(a.test, a.leader, ...a.party.map(p => p.name));
+  const tests = [...s.attempts.filter(a => a.state === "running"), ...s.attempts.filter(a => a.state === "done").reverse()].filter(wanted);
+  const queue = [...waiting].filter(([test]) => (!only || only === "waiting") && matches(test));
+  const first = tests.filter(a => a.state === "running").length;
+  draw("tests-list", [tests, queue], () => {
+    const rows = tests.map(testRow);
+    rows.splice(first, 0, ...queue.map(([test, times]) => {
+      const node = el("tr", {}, cell(testName(test + (times.length > 1 ? ` × ${times.length}` : ""))), cell("Waiting", "dim"), cell("", "medium"), cell("", "wide"), cell("", "num wide"),
+        cell("", "num medium"), cell("", "num medium"), cell("", "num"), cell([...new Set(times.filter(Boolean))].join(", "), "num wide"), cell("", "actions"));
+      node.lastChild.append(el("button", { onclick: () => cancel(test) }, "Cancel"));
+      return node;
+    }));
+    return rows;
+  });
+  const any = s.attempts.length + s.waiting.length, rows = tests.length + queue.length;
+  $("tests-table").hidden = !rows;
+  $("tests-none").hidden = !!rows;
+  $("tests-none").textContent = any ? "No test matches." : "No test has run since the server started.";
+  $("cancel-all").hidden = !s.waiting.length;
+  const running = s.attempts.filter(a => a.state === "running").length, judged = s.attempts.filter(a => a.state === "done" && a.verdict !== "CANCELLED");
+  $("tests-found").textContent = [running && `${running} running`, s.waiting.length && `${s.waiting.length} waiting`,
+    judged.length && `${judged.filter(a => a.verdict === "PASS").length} of ${judged.length} passed`].filter(Boolean).join(", ");
+  const id = location.hash.match(/^#tests\/(\d+)$/)?.[1];
+  if (!id) return;
+  const a = s.attempts.find(a => a.id === +id);
+  draw("sheet-body", a || "gone", () => [a ? testSheet(a) : el("div", { className: "sheet" }, el("p", {}, "This test is no longer in the log: the server has started again since."))]);
+}
+$("tests-query").oninput = $("tests-state").onchange = () => state && showTests();
+$("run-test").onclick = () => location.hash = "#tests/run";
+function runSheet() {
+  const node = el("div", { className: "sheet" }, el("h2", {}, "Run a test"), el("div", { className: "search" },
+    el("input", { type: "search", id: "query", placeholder: "Search, e.g. ragefire boss", ariaLabel: "Search the tests to run", value: localStorage.getItem("query") ?? "ragefire" }),
+    el("label", {}, "Times ", el("input", { type: "number", id: "times", min: 1, max: 20, value: 1 })), el("p", { className: "sub found", id: "found" })),
+    el("table", { className: "rows" }, el("tbody", { id: "tests" })));
+  let typing;
+  node.querySelector("#query").oninput = () => { clearTimeout(typing); typing = setTimeout(search, 200); };
   return node;
 }
 
@@ -368,19 +460,8 @@ function show() {
   const problem = failed || state.problem;
   $("problem").hidden = !problem; $("problem").textContent = problem || "";
 
-  const running = state.attempts.filter(a => a.state === "running"), finished = state.attempts.filter(a => a.state === "done").reverse();
-  draw("running", running, () => running.length ? running.map(attempt) : [el("div", { className: "empty" }, "No tests are running.")]);
-  draw("finished", finished, () => finished.length ? finished.map(attempt) : [el("div", { className: "empty" }, "Nothing has finished since the server started.")]);
-  $("running-count").textContent = running.length || "";
-  const judged = finished.filter(a => a.verdict !== "CANCELLED"), passed = judged.filter(a => a.verdict === "PASS").length;
-  $("finished-count").textContent = judged.length ? `${passed} of ${judged.length} passed` : "";
-
-  const waiting = new Map();
-  for (const { test, queued } of state.waiting) waiting.set(test, [...(waiting.get(test) || []), queued]);
-  $("waiting-section").hidden = !waiting.size; $("waiting-count").textContent = state.waiting.length;
-  draw("waiting", state.waiting, () => [...waiting].map(([test, times]) => el("div", { className: "row" },
-    testName(test + (times.length > 1 ? ` × ${times.length}` : "")), times.some(Boolean) && el("span", { className: "dim" }, "Queued " + [...new Set(times.filter(Boolean))].join(", ")), el("button", { onclick: () => cancel(test) }, "Cancel"))));
-  for (const b of $("tests").querySelectorAll("button")) b.disabled = !up;
+  showTests();
+  for (const b of document.querySelectorAll("#tests button")) b.disabled = !up;
 }
 
 let timer;
@@ -401,26 +482,27 @@ async function refresh() {
 
 let asked = 0, note;
 function say(text, ok) {
-  if ($("character").open) {  // over the page, so it is said there
-    $("character-note").hidden = false; $("character-note").className = "notice" + (ok ? " ok" : ""); $("character-note").textContent = text;
-    clearTimeout(note); if (ok) note = setTimeout(() => $("character-note").hidden = true, 6000);
-    $("character-scroll").scrollTop = 0;
+  if ($("sheet").open) {  // over the page, so it is said there
+    $("sheet-note").hidden = false; $("sheet-note").className = "notice" + (ok ? " ok" : ""); $("sheet-note").textContent = text;
+    clearTimeout(note); if (ok) note = setTimeout(() => $("sheet-note").hidden = true, 6000);
+    $("sheet-scroll").scrollTop = 0;
     return;
   }
   $("queued").hidden = false; $("queued").className = "notice" + (ok ? " ok" : ""); $("queued").textContent = text;
   clearTimeout(note); if (ok) note = setTimeout(() => $("queued").hidden = true, 6000);
 }
 async function search() {
+  if (!$("query")) return;
   const mine = ++asked, query = $("query").value;
   localStorage.setItem("query", query);
   try {
     const r = await api("/api/tests?q=" + encodeURIComponent(query));
-    if (mine !== asked) return;
+    if (mine !== asked || !$("found")) return;
     $("found").textContent = !r.total ? "The list of tests is made once the server runs." : !r.found ? "No test matches all these words."
       : r.found > r.tests.length ? `${r.found} tests match; the first ${r.tests.length} are shown. Add a word to narrow it.` : `${count(r.found, "test")} match${r.found === 1 ? "es" : ""}.`;
-    $("tests").hidden = !r.found;
-    $("tests").replaceChildren(...r.tests.map(test => el("div", { className: "row" }, testName(test),
-      el("button", { disabled: state?.server.status !== "running", onclick: e => queue(test, e.target) }, "Run"))));
+    $("tests").parentNode.hidden = !r.found;
+    $("tests").replaceChildren(...r.tests.map(test => el("tr", {}, el("td", { style: "white-space:normal" }, testName(test)), el("td", { className: "actions" },
+      el("button", { disabled: state?.server.status !== "running", onclick: e => queue(test, e.target) }, "Run")))));
   } catch (e) { say(e.message); }
 }
 async function watch(name) {
@@ -470,7 +552,7 @@ $("cancel-all").onclick = () => cancel("*");
 
 const money = c => c ? [[Math.floor(c / 10000), "g"], [Math.floor(c / 100) % 100, "s"], [c % 100, "c"]].filter(([n]) => n).map(([n, u]) => n.toLocaleString("en") + u).join(" ") : "no money";
 const played = s => s >= 86400 ? `${Math.floor(s / 86400)}d ${Math.floor(s % 86400 / 3600)}h` : s >= 3600 ? `${Math.floor(s / 3600)}h ${Math.floor(s % 3600 / 60)}m` : `${Math.floor(s / 60)}m`;
-const table = (rows) => el("table", {}, ...rows.map(cells => el("tr", {}, ...cells)));
+const table = rows => el("table", {}, ...rows.map(cells => el("tr", {}, ...cells)));
 
 // The tree with the most points and the points in all three; nothing before level 10.
 function talentsOf(c) {
@@ -478,17 +560,13 @@ function talentsOf(c) {
   return main.points ? { name: main.name, points: c.talents.map(t => t.points).join("/") } : null;
 }
 function characterRow(c) {
-  const link = `#characters/${c.id}`, spec = talentsOf(c), num = (kind, value) => el("td", { className: "num " + kind }, value ?? "–");
+  const link = `#characters/${c.id}`, spec = talentsOf(c);
   const xp = el("i"); xp.style.width = Math.round(c.xp * 100) + "%";
-  const row = el("tr", {},
+  return row(link,
     el("td", {}, el("span", { className: "dot" + (c.online ? " running" : ""), title: c.online ? "Online" : "Offline" }), el("a", { href: link }, c.name), !c.bot && el("span", { className: "sub" }, "  player")),
     el("td", {}, el("span", { className: "level" }, String(c.level)), el("span", { className: "xp", title: `${Math.floor(c.xp * 100)}% of the way to level ${c.level + 1}` }, xp)),
-    el("td", { className: "medium" }, c.race), el("td", {}, c.class),
-    el("td", { className: "medium" }, spec ? spec.name : "–", spec && el("span", { className: "sub" }, "  " + spec.points)),
-    el("td", {}, c.zone || c.place), num("wide", c.gear), num("wide", String(c.quests)), num("medium", c.deaths), num("wide", money(c.money)), num("wide", played(c.played)));
-  row.dataset.link = link;
-  row.onclick = e => { if (!e.target.closest("a") && getSelection().isCollapsed) location.hash = link; };
-  return row;
+    cell(c.race, "medium"), cell(c.class), el("td", { className: "medium" }, spec ? spec.name : "–", spec && el("span", { className: "sub" }, "  " + spec.points)),
+    cell(c.zone || c.place), cell(c.gear, "num wide"), cell(c.quests, "num wide"), cell(c.deaths, "num medium"), cell(money(c.money), "num wide"), cell(played(c.played), "num wide"));
 }
 
 // The client's pictures and the 3D character; without the game client the page goes on without them.
@@ -512,17 +590,20 @@ function tip(node, i) {
     $("tip").replaceChildren(el("b", { className: i.quality }, i.name), el("p", { className: "dim" }, "Item level " + d.level), ...d.lines.map(l => el("p", {}, l)),
       ...[...(i.bonuses || []), i.enchant && "Enchanted: " + i.enchant, ...own].filter(Boolean).map(e => el("p", { className: "effect" }, e)),
       d.quote && el("p", { className: "dim" }, `“${d.quote}”`), d.price && el("p", { className: "dim" }, "Sells for " + money(d.price)));
-    $("tip").hidden = false;
-    const at = node.getBoundingClientRect(), { width, height } = $("tip").getBoundingClientRect();
-    const right = at.right + 10 + width < innerWidth;
-    $("tip").style.left = Math.max(8, right ? at.right + 10 : at.left - width - 10) + "px";
-    $("tip").style.top = Math.max(8, Math.min(at.top, innerHeight - height - 8)) + "px";
+    place(node);
   };
   node.onmouseenter = node.onfocus = show;
   node.onmouseleave = node.onblur = hideTip;
   return node;
 }
-function hideTip() { tipped = null; $("tip").hidden = true; }
+function place(node) {
+  $("tip").showPopover();
+  const at = node.getBoundingClientRect(), { width, height } = $("tip").getBoundingClientRect();
+  const right = at.right + 10 + width < innerWidth;
+  $("tip").style.left = Math.max(8, right ? at.right + 10 : at.left - width - 10) + "px";
+  $("tip").style.top = Math.max(8, Math.min(at.top, innerHeight - height - 8)) + "px";
+}
+function hideTip() { tipped = null; if ($("tip").matches(":popover-open")) $("tip").hidePopover(); }
 addEventListener("scroll", hideTip, true);
 
 // Equipment slots by side, with the picture of each when it is empty.
@@ -591,9 +672,13 @@ function characterSheet(c) {
 
 // The list: 100 at a time, the next ones as the end comes into view.
 const PAGE = 100;
+const sorting = { key: "level", down: true, ...JSON.parse(localStorage.getItem("characters-sort") || "{}") };
+headings($("characters-head"), [["name", "Name"], ["level", "Level"], ["race", "Race", "medium"], ["class", "Class"], ["talents", "Talents", "medium"], ["zone", "Zone"],
+  ["gear", "Item level", "num wide", "Average item level of what it wears"], ["quests", "Quests done", "num wide"], ["deaths", "Deaths, 24 h", "num medium", "Deaths of world bots in the last 24 hours"],
+  ["money", "Money", "num wide"], ["played", "Played", "num wide"]], sorting, () => { localStorage.setItem("characters-sort", JSON.stringify(sorting)); browseAnew(); });
 let listing = 0, found = 0, rows = [], pages = 0, drawn = "", loading = false;
 const pageOf = n => api(`/api/characters?who=${$("who").value}&faction=${$("faction").value}&race=${$("race").value}&class=${$("class").value}`
-  + `&from=${n * PAGE}&q=${encodeURIComponent($("characters-query").value)}`);
+  + `&sort=${sorting.key}&order=${sorting.down ? "desc" : "asc"}&from=${n * PAGE}&q=${encodeURIComponent($("characters-query").value)}`);
 // Reads the first pages again, all that are on show or as many as asked for.
 async function browse(wanted = Math.max(1, pages)) {
   const mine = ++listing;
@@ -640,17 +725,25 @@ async function route() {
   for (const name of ["tests", "characters", "metrics"]) $("page-" + name).hidden = name !== shown;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + shown ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   clearTimeout(metricsTimer);
-  const opened = shown === "characters" && /^\w+$/.test(id || "");
-  if (!opened) $("character").close();
-  if (shown === "metrics") return showMetrics();
-  if (shown === "tests") return;
+  const opened = !!id && (shown === "metrics" ? id in LISTS : /^\w+$/.test(id));
+  if (!opened) $("sheet").close();
+  else {
+    $("sheet-note").hidden = true;
+    delete drawnKeys["sheet-body"];
+    $("sheet-body").replaceChildren(el("p", { className: "dim", style: "padding:20px" }, "Loading…"));
+    if (!$("sheet").open) $("sheet").showModal();
+  }
+  if (shown === "metrics") { showMetrics(); if (opened) showDeaths(id, decodeURIComponent(location.hash.split("/").slice(2).join("/")), mine); return; }
+  if (shown === "tests") {
+    if (id === "run") { $("sheet-body").replaceChildren(runSheet()); $("query").focus(); search(); }
+    else if (state) showTests();
+    return;
+  }
   if (!pages && !loading) browse();
   current = opened ? location.hash : "";
   mark();
   if (!opened) return;
-  const sheet = $("characters-sheet");
-  $("character-note").hidden = true;
-  if (!$("character").open) { sheet.replaceChildren(el("p", { className: "dim", style: "padding:20px" }, "Loading…")); $("character").showModal(); }
+  const sheet = $("sheet-body");
   try {
     const data = await api(`/api/characters/${id}`);
     if (mine !== looked) return;
@@ -659,25 +752,25 @@ async function route() {
     sheet.replaceChildren(characterSheet(data));
     seen = JSON.stringify(data);
   } catch (e) { if (mine === looked) sheet.replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); }
-  if (mine === looked) $("character-scroll").scrollTop = 0;
+  if (mine === looked) $("sheet-scroll").scrollTop = 0;
 }
 // Closed with its button, Escape or a click beside it: the address is the list's again.
-function closeCharacter() {
-  history.replaceState(null, "", "#characters");
+function closeSheet() {
+  history.replaceState(null, "", location.hash.split("/")[0]);
   route();
 }
-$("character-close").onclick = closeCharacter;
-$("character").onmousedown = e => { if (e.target === $("character")) closeCharacter(); };
-$("character").oncancel = e => { e.preventDefault(); closeCharacter(); };
+$("sheet-close").onclick = closeSheet;
+$("sheet").onmousedown = e => { if (e.target === $("sheet")) closeSheet(); };
+$("sheet").oncancel = e => { e.preventDefault(); closeSheet(); };
 // The list and the opened character again every 15 seconds. Not while a tooltip is open or text is selected in it.
 setInterval(async () => {
   if (document.hidden || $("page-characters").hidden) return;
   if (!loading && getSelection().isCollapsed) browse();
-  const sheet = $("characters-sheet"), id = current.split("/")[1], mine = looked;
+  const sheet = $("sheet-body"), id = current.split("/")[1], mine = looked;
   if (!id || !seen) return;
   try {
     const data = await api(`/api/characters/${id}`);
-    const busy = () => !$("tip").hidden || (!getSelection().isCollapsed && sheet.contains(getSelection().anchorNode));
+    const busy = () => $("tip").matches(":popover-open") || (!getSelection().isCollapsed && sheet.contains(getSelection().anchorNode));
     if (mine !== looked || busy() || seen === JSON.stringify(data)) return;
     sheet.replaceChildren(characterSheet(data));
     seen = JSON.stringify(data);
@@ -696,38 +789,120 @@ $("characters-clear").onclick = () => {
   browseAnew();
 };
 $("characters-clear").disabled = !filtered();   // a reload can keep what was chosen
-// Metrics: the world bots' deaths over the last hour, 6, 12 and 24 hours (singleplayer/deaths.py), every minute.
-let metricsTimer;
+// ---- metrics: the world bots, from their logs (panel_metrics.py), every minute ----
+
+const LISTS = { class: "Class", bot: "Most deaths", zone: "Where", cause: "Killed by", doing: "On the way to" };
+for (const option of $("class").options) $("m-class").append(option.cloneNode(true));
+const metricFilters = { "m-hours": "24", "m-group": "", "m-faction": "", "m-class": "" };
+const metricQuery = () => `hours=${$("m-hours").value}&group=${$("m-group").value}&faction=${$("m-faction").value}&class=${$("m-class").value}`;
+const metricsFiltered = () => Object.entries(metricFilters).some(([id, none]) => $(id).value !== none);
+function metricsAnew() { $("metrics-clear").disabled = !metricsFiltered(); showMetrics(); }
+for (const id of Object.keys(metricFilters)) $(id).onchange = metricsAnew;
+$("metrics-clear").onclick = () => { for (const [id, none] of Object.entries(metricFilters)) $(id).value = none; metricsAnew(); };
+$("metrics-clear").disabled = !metricsFiltered();
+const spanned = h => h === 1 ? "hour" : h === 72 ? "3 days" : h + " hours";
+const fixed = (n, digits = 1) => n == null ? null : n.toLocaleString("en", { minimumFractionDigits: digits, maximumFractionDigits: digits });
+const percent = n => n == null ? null : fixed(n * 100) + "%";
+
+// A figure, and what it was in the stretch of time before.
+function tile(name, [now, before], format, better, about) {
+  const same = now == null || before == null || format(now) === format(before);
+  const good = better && !same ? (now < before) === (better === "less") : null;
+  return el("div", { className: "card tile", title: about }, el("p", { className: "sub" }, name), el("b", {}, format(now) ?? "–"),
+    el("p", { className: "sub" }, before == null ? "nothing to compare with" : same ? "same as before" : el("span", { className: good == null ? "" : good ? "PASS" : "bad" }, (now > before ? "▲" : "▼") + " from " + format(before))));
+}
+// Bars of one measure. Each has: label (under it, may be empty), value, text (on it, for few bars), tip lines.
+function chart(title, about, bars, format) {
+  const top = Math.max(...bars.map(b => (b.value ?? 0) * (b.text ? 1.12 : 1))), size = 10 ** Math.floor(Math.log10(top || 1));
+  const step = [.1, .2, .5, 1, 2].map(n => n * size).find(n => top / n <= 5) || size, high = Math.ceil((top || 1) / step) * step;
+  const plot = el("div", { className: "plot" }), row = el("div", { className: "bars" });
+  for (let n = 0; n <= high / step + .01; n++) {
+    const line = el("div", { className: "grid" }, el("span", {}, format(n * step)));
+    line.style.bottom = n * step / high * 100 + "%";
+    if (!n) line.style.borderColor = "transparent";
+    plot.append(line);
+  }
+  for (const b of bars) {
+    const mark = el("i"), bar = el("div", { className: "bar", tabIndex: 0, role: "img", ariaLabel: b.tip.join(", ") }, b.text && el("span", {}, b.text), mark);
+    mark.style.height = (b.value ?? 0) / high * 100 + "%";
+    bar.onmouseenter = bar.onfocus = () => { $("tip").replaceChildren(el("b", {}, b.tip[0]), ...b.tip.slice(1).map(t => el("p", {}, t))); place(bar); };
+    bar.onmouseleave = bar.onblur = hideTip;
+    row.append(bar);
+  }
+  plot.append(row);
+  return el("div", { className: "card" }, el("h2", {}, title), el("p", { className: "sub" }, about), plot, el("div", { className: "ticks", ariaHidden: "true" }, ...bars.map(b => el("span", {}, b.label))));
+}
+const classSort = { key: "class", down: false };
+const deathsLink = (by, value) => `#metrics/${by}/${encodeURIComponent(value)}`;
+function classTable(classes) {
+  const head = el("tr"), body = el("tbody");
+  const fill = () => {
+    const { key, down } = classSort;
+    body.replaceChildren(...[...classes].sort((a, b) => (a[key] == null) - (b[key] == null) || (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0) * (down ? -1 : 1)).map(c => {
+      const link = deathsLink("class", c.class);
+      return row(link, cell(el("a", { href: link }, c.class)), cell(c.bots, "num medium"), cell(fixed(c.level), "num"), cell(c.gained, "num medium"), cell(c.deaths, "num"), cell(fixed(c.per_day), "num"),
+        cell(c.fights.toLocaleString("en"), "num medium"), cell(percent(c.lost), "num medium"), cell(fixed(c.quests, 0), "num wide"), cell(money(Math.round(c.money)), "num wide"));
+    }));
+  };
+  headings(head, [["class", "Class"], ["bots", "Bots", "num medium"], ["level", "Level", "num", "On average"], ["gained", "Levels gained", "num medium"], ["deaths", "Deaths", "num"], ["per_day", "Per bot a day", "num", "Deaths, by the time each bot has been there"],
+    ["fights", "Fights alone", "num medium"], ["lost", "Fights lost", "num medium", "Fights a bot chose by itself and died in"], ["quests", "Quests done", "num wide", "On average, since the bot was made"], ["money", "Money", "num wide", "On average"]], classSort, fill);
+  fill();
+  return el("table", { className: "rows" }, el("thead", {}, head), body);
+}
+let metricsTimer, measured = 0;
 async function showMetrics() {
   clearTimeout(metricsTimer);
   metricsTimer = setTimeout(showMetrics, 60000);
+  const mine = ++measured, query = metricQuery();
   let m;
-  try { m = await api("/api/metrics"); }
-  catch (e) { return $("metrics-deaths").replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); }
-  const num = (v, digits) => v == null ? "–" : v.toFixed(digits);
-  const span = h => h === 1 ? "hour" : h + " hours";
-  const rows = m.windows.map(w => el("tr", {},
-    el("td", {}, "Last " + span(w.hours), w.covered < w.hours - 0.05 && el("span", { className: "dim" }, ` (log covers ${w.covered.toFixed(1)} h)`)),
-    el("td", { className: "num" }, String(w.deaths)), el("td", { className: "num" }, num(w.per_hour, 1)),
-    el("td", { className: "num" }, num(w.per_bot_day, 2))));
-  $("metrics-deaths").replaceChildren(
-    el("table", {}, el("tr", {}, el("th", {}, ""), el("th", {}, "Deaths"), el("th", {}, "Per hour"), el("th", {}, "Per bot a day")), ...rows),
-    el("p", { className: "sub", style: "margin-top:10px" }, `${m.bots} world bots. Averages are over the part of each window the log covers`
-      + (m.log_begins ? `; it begins ${m.log_begins}.` : "; nothing logged yet.")));
-  const longest = m.windows[m.windows.length - 1].hours;
-  $("metrics-span").textContent = span(longest);
-  const list = (title, pairs) => [el("h3", {}, title), pairs.length
-    ? el("table", {}, ...pairs.map(([name, n]) => el("tr", {}, el("td", {}, name), el("td", { className: "num" }, String(n)))))
-    : el("p", { className: "dim" }, "None.")];
-  $("metrics-top").replaceChildren(...list("Most deaths", m.top_bots), ...list("Zones", m.top_zones), ...list("Killed by", m.top_causes));
+  try { m = await api("/api/metrics?" + query); }
+  catch (e) { if (mine === measured) { delete drawnKeys["metrics-body"]; $("metrics-body").replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); } return; }
+  if (mine !== measured) return;
+  $("metrics-found").textContent = `${count(m.bots, "world bot")}` + (m.log_begins ? `; deaths are logged since ${m.log_begins}` : "");
+  const span = spanned(m.hours), every = m.chart.length > 12 ? 4 : 2;
+  draw("metrics-body", m, () => {
+    if (!m.bots) return [el("p", { className: "sub" }, "No bot matches.")];
+    const most = Object.entries(m.most).map(([by, rows]) => el("table", { className: "rows" }, el("thead", {}, el("tr", {}, el("th", {}, LISTS[by]), el("th", { className: "num" }, "Deaths"))),
+      el("tbody", {}, ...rows.map(([value, n, more]) => row(deathsLink(by, value), el("td", {}, el("a", { href: deathsLink(by, value) }, value || "Unknown"), more && el("span", { className: "sub" }, "  " + more)), cell(n, "num"))),
+        !rows.length && el("tr", {}, cell("None", "dim"), cell("", "num")))));
+    return [el("div", { className: "tiles" },
+      tile("Deaths an hour", m.deaths, fixed, "less", `${fixed(m.per_day)} per bot a day`),
+      tile("Died again within 30 minutes", m.again, percent, "less", "Share of the deaths that followed another of the same bot"),
+      tile("Fights lost", m.lost, percent, "less", `Of ${m.fights.toLocaleString("en")} fights a bot chose by itself`),
+      tile("Levels gained", m.gained, n => n.toLocaleString("en"), "more", "By all these bots together"),
+      tile("Potions drunk an hour", m.drunk, fixed, null, "By all these bots together")),
+    el("div", { className: "charts" },
+      chart("Deaths an hour", `Over the last ${span}`, m.chart.map((b, i) => ({ value: b.per_hour, label: i % every ? "" : b.from, tip: [`${b.from} to ${b.to}`, count(b.deaths, "death"), m.hours !== 24 && `${fixed(b.per_hour)} an hour`].filter(Boolean) })), n => n.toLocaleString("en")),
+      chart("Fights lost, by the mob’s level", "Alone, against the bot’s own level", m.gaps.map(g => {
+        const name = (g.gap > 0 ? "+" : g.gap < 0 ? "−" : "") + Math.abs(g.gap), end = g.gap === -5 || g.gap === 4 ? " or more" : "";
+        return { value: g.lost * 100, label: name, text: fixed(g.lost * 100, 0) + "%", tip: [g.gap ? `${Math.abs(g.gap)} ${Math.abs(g.gap) === 1 ? "level" : "levels"} ${g.gap > 0 ? "above" : "below"}${end}` : "The same level", `${percent(g.lost)} lost`, count(g.fights, "fight")] };
+      }), n => n + "%"),
+      (() => {
+        const levels = new Map(m.levels), low = Math.min(...levels.keys()), high = Math.max(...levels.keys()), all = Array.from({ length: high - low + 1 }, (_, i) => low + i), gap = all.length > 12 ? 5 : 1;
+        return chart("Bots by level", `On average level ${fixed(m.level)}`, all.map(l => ({ value: levels.get(l) || 0, label: gap === 1 || l % gap === 0 ? String(l) : "", tip: ["Level " + l, count(levels.get(l) || 0, "bot")] })), n => n.toLocaleString("en"));
+      })()),
+    classTable(m.classes), el("div", { className: "lists" }, ...most)];
+  });
+}
+// The deaths behind a row, over the page.
+async function showDeaths(by, value, mine) {
+  let r;
+  try { r = await api(`/api/metrics/deaths?${metricQuery()}&by=${by}&value=${encodeURIComponent(value)}`); }
+  catch (e) { if (mine === looked) $("sheet-body").replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); return; }
+  if (mine !== looked) return;
+  $("sheet-body").replaceChildren(el("div", { className: "sheet" }, el("h2", {}, value || "Unknown"),
+    el("p", { className: "sub" }, `${count(r.found, "death")} in the last ${spanned(+$("m-hours").value)}` + (r.found > r.deaths.length ? `; the last ${r.deaths.length} are shown` : ""),
+      r.bot && ". ", r.bot && el("a", { href: "#characters/" + r.bot }, "Open the character")),
+    r.found > 0 && el("table", { style: "margin-top:12px" }, el("thead", {}, el("tr", {}, ...["When", by !== "bot" && "Bot", by !== "zone" && "Where", "Killed by", "On the way to", "Attackers"].filter(Boolean)
+      .map(t => el("th", { className: ["Where", "Attackers", "On the way to"].includes(t) ? "medium" : "", style: t === "Attackers" ? "" : "text-align:left;padding-left:0" }, t)))),
+      el("tbody", {}, ...r.deaths.map(d => el("tr", {}, cell(d.at), by !== "bot" && el("td", {}, el("a", { href: "#characters/" + d.id }, d.bot), el("span", { className: "sub" }, `  ${Math.floor(d.level)} ${d.class}`)),
+        by !== "zone" && cell(d.zone, "medium"), cell(d.cause), cell(d.doing, "medium"), cell(d.attackers, "num medium")))))));
+  $("sheet-scroll").scrollTop = 0;
 }
 
 addEventListener("hashchange", route);
 route();
 
-let typing;
-$("query").oninput = () => { clearTimeout(typing); typing = setTimeout(search, 200); };
-$("query").value = localStorage.getItem("query") ?? "ragefire";
 refresh().then(() => {
   search();
   if (location.hash.startsWith("#characters/")) route();  // again, now that it is known who is in a test

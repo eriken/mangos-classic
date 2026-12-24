@@ -21,7 +21,6 @@ import subprocess
 import sys
 import threading
 
-import deaths  # singleplayer/deaths.py: the world bots' deaths
 import time
 import webbrowser
 import zlib
@@ -31,6 +30,7 @@ from urllib.parse import parse_qs
 sys.dont_write_bytecode = True  # no __pycache__ in the repo
 from panel_art import ART, FOLDER  # noqa: E402
 from panel_data import Data  # noqa: E402
+from panel_metrics import BY, SPANS, Metrics  # noqa: E402
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("WOW_CLASSIC_ROOT") or os.path.dirname(os.path.dirname(HERE))
@@ -420,6 +420,7 @@ class Panel:
 class Handler(BaseHTTPRequestHandler):
     panel = None
     data = None
+    metrics = None
     hosts = ()
 
     def log_message(self, *args):
@@ -456,11 +457,8 @@ class Handler(BaseHTTPRequestHandler):
             self.art(parse_qs(query).get("file", [""])[0])
         elif path == "/api/state":
             self.reply(200, self.panel.state())
-        elif path == "/api/metrics":
-            try:
-                self.reply(200, deaths.metrics())
-            except (OSError, subprocess.SubprocessError, ValueError) as e:
-                self.reply(500, {"error": "Can't read the death log: %s" % e})
+        elif path in ("/api/metrics", "/api/metrics/deaths"):
+            self.measure(path.endswith("deaths"), parse_qs(query))
         elif path == "/api/tests":
             self.reply(200, self.panel.search(parse_qs(query).get("q", [""])[0]))
         elif re.fullmatch(r"/api/(characters(/(\d{1,9}|[A-Za-z]{2,12}))?|items/\d{1,9})", path):
@@ -478,15 +476,30 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(404, {"error": "The game client has no such file."})
         self.reply(200, found, "application/octet-stream", "private, max-age=86400")
 
+    def measure(self, one, query):
+        """/api/metrics sums the world bots up; /api/metrics/deaths?by=zone&value=Westfall lists the deaths behind a row."""
+        hours, group, faction, klass, by, value = (query.get(key, [""])[0][:100] for key in ("hours", "group", "faction", "class", "by", "value"))
+        hours = int(hours) if hours.isdigit() and int(hours) in SPANS else 24
+        if one and by not in BY:
+            return self.reply(404, {"error": "Not found."})
+        try:
+            if one:
+                self.reply(200, self.metrics.deaths(hours, group, faction, klass, by, value))
+            else:
+                self.reply(200, self.metrics.summary(hours, group, faction, klass))
+        except (RuntimeError, OSError, subprocess.SubprocessError, ValueError) as e:
+            self.reply(500, {"error": "Can't read the logs: %s" % e})
+
     def look_up(self, path, query):
         """/api/characters searches, a page at a time (from=100 for the second); with a number or a name after it, that one. /api/items/<number> is the tooltip of one."""
-        words, who, race, klass, faction, start = (query.get(key, [""])[0][:100]
-                                                   for key in ("q", "who", "race", "class", "faction", "from"))
+        words, who, race, klass, faction, start, sort, order = (
+            query.get(key, [""])[0][:100] for key in ("q", "who", "race", "class", "faction", "from", "sort", "order"))
         try:
             if len(path) == 2:
                 found = (self.data.character if path[0] == "characters" else self.data.item)(path[1])
             else:
-                found = self.data.characters(words, who, race, klass, faction, int(start) if re.fullmatch("[0-9]{1,6}", start) else 0)
+                found = self.data.characters(words, who, race, klass, faction, int(start) if re.fullmatch("[0-9]{1,6}", start) else 0,
+                                             sort, order == "desc")
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
             return self.reply(500, {"error": str(e)})
         self.reply(200, found) if found else self.reply(404, {"error": "There is no such %s any more." % path[0][:-1]})
@@ -523,6 +536,7 @@ def main():
     args = parser.parse_args()
     Handler.panel = Panel()
     Handler.data = Data(os.path.join(SERVER, "data", "dbc"))
+    Handler.metrics = Metrics(Handler.data)
     Handler.hosts = ("127.0.0.1:%d" % args.port, "localhost:%d" % args.port)
     try:
         web = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
