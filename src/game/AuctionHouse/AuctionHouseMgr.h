@@ -52,6 +52,13 @@ enum AuctionAction
     AUCTION_BID_PLACED  = 2                                 // ERR_AUCTION_BID_PLACED
 };
 
+enum AuctionOutcome                                         // as in the table auction_history
+{
+    AUCTION_OUTCOME_SOLD      = 1,
+    AUCTION_OUTCOME_EXPIRED   = 2,
+    AUCTION_OUTCOME_WITHDRAWN = 3
+};
+
 struct AuctionEntry
 {
     uint32 Id = 0;
@@ -74,7 +81,7 @@ struct AuctionEntry
     uint32 GetAuctionCut() const;
     uint32 GetAuctionOutBid() const;
     bool BuildAuctionInfo(WorldPacket& data) const;
-    void DeleteFromDB() const;
+    void DeleteFromDB(AuctionOutcome outcome = AUCTION_OUTCOME_WITHDRAWN) const;
     void SaveToDB() const;
     void AuctionBidWinning(Player* newbidder = nullptr);
     bool UpdateBid(uint32 newbid, Player* newbidder = nullptr);// true if normal bid, false if buyout, bidder==nullptr for generated bid

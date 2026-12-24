@@ -305,6 +305,13 @@ void AuctionHouseMgr::LoadAuctionItems()
 
 void AuctionHouseMgr::LoadAuctions()
 {
+    // The history (singleplayer/sql/characters/auction_history.sql) has a line for every auction that is up, also after a crash.
+    CharacterDatabase.DirectPExecute("DELETE FROM auction_history WHERE outcome <> 0 AND ended < '" UI64FMTD "'", (uint64)(time(nullptr) - 14 * DAY));
+    CharacterDatabase.DirectExecute("DELETE h FROM auction_history h LEFT JOIN auction a ON a.id = h.auction AND a.item_template = h.item WHERE h.outcome = 0 AND a.id IS NULL");
+    CharacterDatabase.DirectExecute("INSERT INTO auction_history (auction,houseid,item,count,suffix,seller,buyout) "
+                                    "SELECT a.id, a.houseid, a.item_template, a.item_count, a.item_randompropertyid, a.itemowner, a.buyoutprice FROM auction a "
+                                    "LEFT JOIN auction_history h ON h.auction = a.id AND h.outcome = 0 WHERE h.id IS NULL");
+
     auto queryResult = CharacterDatabase.Query("SELECT COUNT(*) FROM auction");
     if (!queryResult)
     {
@@ -595,7 +602,7 @@ void AuctionHouseObject::Update()
         {
             sAuctionMgr.SendAuctionExpiredMail(itr->second);
 
-            itr->second->DeleteFromDB();
+            itr->second->DeleteFromDB(AUCTION_OUTCOME_EXPIRED);
             sAuctionMgr.RemoveAItem(itr->second->itemGuidLow);
             delete itr->second;
             AuctionsMap.erase(itr++);
@@ -817,10 +824,13 @@ uint32 AuctionEntry::GetAuctionOutBid() const
     return outbid;
 }
 
-void AuctionEntry::DeleteFromDB() const
+void AuctionEntry::DeleteFromDB(AuctionOutcome outcome) const
 {
     // No SQL injection (Id is integer)
     CharacterDatabase.PExecute("DELETE FROM auction WHERE id = '%u'", Id);
+    const bool sold = outcome == AUCTION_OUTCOME_SOLD;
+    CharacterDatabase.PExecute("UPDATE auction_history SET outcome = '%u', ended = '" UI64FMTD "', buyer = '%u', price = '%u' WHERE auction = '%u' AND outcome = 0",
+                               uint32(outcome), (uint64)time(nullptr), sold ? bidder : 0, sold ? bid : 0, Id);
 }
 
 void AuctionEntry::SaveToDB() const
@@ -829,6 +839,9 @@ void AuctionEntry::SaveToDB() const
     CharacterDatabase.PExecute("INSERT INTO auction (id,houseid,itemguid,item_template,item_count,item_randompropertyid,itemowner,buyoutprice,time,buyguid,lastbid,startbid,deposit) "
                                "VALUES ('%u', '%u', '%u', '%u', '%u', '%i', '%u', '%u', '" UI64FMTD "', '%u', '%u', '%u', '%u')",
                                Id, auctionHouseEntry->houseId, itemGuidLow, itemTemplate, itemCount, itemRandomPropertyId, owner, buyout, (uint64)expireTime, bidder, bid, startbid, deposit);
+    CharacterDatabase.PExecute("INSERT INTO auction_history (auction,houseid,item,count,suffix,seller,buyout,listed) "
+                               "VALUES ('%u', '%u', '%u', '%u', '%i', '%u', '%u', '" UI64FMTD "')",
+                               Id, auctionHouseEntry->houseId, itemTemplate, itemCount, itemRandomPropertyId, owner, buyout, (uint64)time(nullptr));
 }
 
 void AuctionEntry::AuctionBidWinning(Player* newbidder)
@@ -840,7 +853,7 @@ void AuctionEntry::AuctionBidWinning(Player* newbidder)
     sAuctionMgr.GetAuctionsMap(this->auctionHouseEntry)->RemoveAuction(this->Id);
 
     CharacterDatabase.BeginTransaction();
-    this->DeleteFromDB();
+    this->DeleteFromDB(AUCTION_OUTCOME_SOLD);
     if (newbidder)
         newbidder->SaveGoldToDB();                          // only the money changes: the auction row must not depend on the rest of the save
     CharacterDatabase.CommitTransaction();
