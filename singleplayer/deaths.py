@@ -7,8 +7,7 @@ Usage: singleplayer/deaths.py [--hours N] [--bot NAME] [--top N]
   --top N     rows per table (default 10)
 
 The file is written by playerbots (AiPlayerbot.AllowedLogFiles = deaths.csv) and appended to across restarts.
-Test bots die there too; only bots on the random-bot accounts with an hour played count, which leaves the
-world bots. Lines from before 2026-12-21 12:30 lack the killer.
+Test bots die there too; only bots on the random-bot accounts that aren't made for a test count. Lines from before 2026-12-21 12:30 lack the killer.
 """
 import argparse
 import collections
@@ -27,9 +26,9 @@ CLASSES = {1: "warrior", 2: "paladin", 3: "hunter", 4: "rogue", 5: "priest", 7: 
 
 
 def world_bots():
-    # World bots are on the random-bot accounts like test bots, which live only minutes: an hour played tells them apart.
-    sql = ("select c.name from characters c join classicrealmd.account a on a.id = c.account "
-           "where a.username like 'RNDBOT%' and c.totaltime > 3600")
+    # World bots are on the random-bot accounts like test bots, which are marked as temporary.
+    sql = ("select c.name from characters c join classicrealmd.account a on a.id = c.account where a.username like 'RNDBOT%' "
+           "and not exists (select 1 from ai_playerbot_random_bots t where t.bot = c.guid and t.event = 'temporary')")
     out = subprocess.run([MYSQL, "-umangos", "-N", "classiccharacters", "-e", sql],
                          env={**os.environ, "MYSQL_PWD": "mangos"}, capture_output=True, text=True, check=True).stdout
     return set(out.split())
@@ -59,6 +58,13 @@ def read_deaths(names):
                            "zone": row[11], "doing": row[12], "cause": cause, "how": how,
                            "attackers": int(row[10] or 0) + 1})
     return deaths, begins
+
+
+def recent(hours=24):
+    """How often each world bot died in the last hours; a bot that didn't is there too, with 0."""
+    names = world_bots()
+    start = datetime.datetime.now() - datetime.timedelta(hours=hours)
+    return dict.fromkeys(names, 0) | collections.Counter(d["bot"] for d in read_deaths(names)[0] if d["at"] >= start)
 
 
 def metrics(windows=(1, 6, 12, 24), top=5):
