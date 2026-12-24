@@ -15,7 +15,8 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SQL=("$(brew --prefix mysql@8.4)/bin/mysql" -umangos -N classiccharacters)
 export MYSQL_PWD=mangos
 
-# race:class:number, 50 Alliance and 50 Horde: every race and class, 6 or 7 of each class on each side.
+# race:class:number[:role], 75 Alliance and 75 Horde: every race and class. The role decides the talents at level 10.
+# The first 100 (2026-12-19 and 20) chose their own; 6 or 7 of each class on each side.
 BOTS=(
   human:warrior:2 human:paladin:3 human:rogue:1 human:priest:3 human:mage:3 human:warlock:3
   dwarf:warrior:2 dwarf:paladin:3 dwarf:hunter:3 dwarf:rogue:1 dwarf:priest:2
@@ -25,6 +26,18 @@ BOTS=(
   undead:warrior:2 undead:rogue:3 undead:priest:4 undead:mage:3 undead:warlock:3
   tauren:warrior:2 tauren:hunter:2 tauren:shaman:2 tauren:druid:6
   troll:warrior:1 troll:hunter:2 troll:rogue:2 troll:priest:3 troll:shaman:2 troll:mage:3
+
+  # 25 more on each side (2026-12-24). Alliance: 4 tanks, 6 healers, 15 for damage. Horde: 5, 6 and 14.
+  human:warrior:1:tank dwarf:warrior:1:tank night-elf:warrior:1:tank gnome:warrior:1:tank
+  human:paladin:1:healer dwarf:paladin:1:healer human:priest:1:healer dwarf:priest:1:healer night-elf:druid:2:healer
+  dwarf:paladin:1:dps night-elf:priest:1:dps night-elf:druid:1:dps
+  dwarf:hunter:2:dps night-elf:hunter:1:dps human:rogue:1:dps dwarf:rogue:1:dps gnome:rogue:1:dps
+  human:mage:1:dps gnome:mage:2:dps human:warlock:1:dps gnome:warlock:2:dps
+  orc:warrior:2:tank undead:warrior:1:tank tauren:warrior:1:tank troll:warrior:1:tank
+  undead:priest:1:healer troll:priest:1:healer orc:shaman:1:healer tauren:shaman:1:healer tauren:druid:2:healer
+  troll:shaman:1:dps tauren:druid:1:dps
+  orc:hunter:2:dps troll:hunter:1:dps orc:rogue:1:dps undead:rogue:1:dps troll:rogue:1:dps
+  undead:mage:1:dps troll:mage:2:dps orc:warlock:2:dps undead:warlock:1:dps
 )
 
 id() {
@@ -57,12 +70,20 @@ esac
 
 commands=()
 wanted=0
+entry=0
 for bot in "${BOTS[@]}"; do
-  IFS=: read -r race class number <<< "$bot"
+  IFS=: read -r race class number role <<< "$bot"
+  # Entries of the same race and class add up.
+  before=0
+  for (( j = 0; j < entry; j++ )); do
+    IFS=: read -r r c n _ <<< "${BOTS[j]}"
+    [[ "$r:$c" != "$race:$class" ]] || before=$((before + n))
+  done
+  entry=$((entry + 1))
   wanted=$((wanted + number))
   have="$(count "c.race = $(id "$race") AND c.class = $(id "$class")")"
-  for (( i = have; i < number; i++ )); do
-    commands+=("rndbot create race=$race class=$class level=1")
+  for (( i = have > before ? have : before; i < before + number; i++ )); do
+    commands+=("rndbot create race=$race class=$class level=1${role:+ role=$role}")
   done
 done
 if (( ${#commands[@]} > 0 )); then
