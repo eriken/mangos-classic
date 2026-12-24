@@ -1164,6 +1164,7 @@ void PathFinder::createFilter()
             // that saves more than half of the way (a third until 2026-12-23, when a third of their walks was on road).
             m_filter.setAreaCost(NAV_AREA_GROUND, 2.0f);
             m_filter.setAreaCost(NAV_AREA_ROAD, 1.0f);
+            m_filter.setAreaCost(NAV_AREA_LEDGE, 8.0f); // Kerbs and the sides of stairs: people walk on the floor beside them.
 
             // The same in towns, except those of the other faction, whose guards attack: around them, unless that is
             // several times as long. A ghost has nothing to fear.

@@ -1108,6 +1108,154 @@ namespace MMAP
         }
     }
 
+    // Narrow strips that stand above the floor beside them: kerbs, the sides of stairs, the rims of plateaus. Marked
+    // NAV_AREA_LEDGE, so that bots can stay off them where there is floor to walk on. Such a strip drops away on both
+    // sides within LEDGE_WIDTH cells, on at least one of them to floor one can step down to. A stair rises on one side.
+    // The seams to the next blocks are left as they are: blocks that differ about a strip there don't join up.
+    bool MapBuilder::markLedges(rcCompactHeightfield& chf, int borderSize)
+    {
+        const int LEDGE_SEAM = 3;           // cells
+        const int LEDGE_WIDTH = 7;          // cells of 0.27 yards
+        const int LEDGE_HEIGHT = 2;         // the same. One cell marks all of the bumps in the woods too
+        const int LEDGE_MIN_SPANS = 60;     // rcBuildRegions drops smaller regions, which would leave a hole in the mesh
+
+        enum Side { LEVEL, LOWER, NOTHING };
+        auto look = [&](unsigned int start, int x, int z, int dir) -> Side
+        {
+            unsigned int i = start;
+            for (int n = 0; n < LEDGE_WIDTH; ++n)
+            {
+                x += rcGetDirOffsetX(dir);
+                z += rcGetDirOffsetY(dir);
+                if (x < 1 || z < 1 || x >= chf.width - 1 || z >= chf.height - 1)
+                    return LEVEL;           // rcFilterLedgeSpans took the outermost cells away, but the ground goes on in the next block
+                int const con = rcGetCon(chf.spans[i], dir);
+                if (con == RC_NOT_CONNECTED)
+                    return NOTHING;
+                i = chf.cells[x + z * chf.width].index + con;
+                if (int(chf.spans[start].y) - int(chf.spans[i].y) >= LEDGE_HEIGHT)
+                    return LOWER;
+            }
+            return LEVEL;
+        };
+
+        std::vector<uint8> ledge(chf.spanCount, 0);
+        int const seam = borderSize + LEDGE_SEAM;
+        for (int z = seam; z < chf.height - seam; ++z)
+            for (int x = seam; x < chf.width - seam; ++x)
+            {
+                rcCompactCell const& cell = chf.cells[x + z * chf.width];
+                for (unsigned int i = cell.index; i < cell.index + cell.count; ++i)
+                {
+                    if (chf.areas[i] != NAV_AREA_GROUND && chf.areas[i] != NAV_AREA_ROAD)
+                        continue;
+                    for (int dir = 0; dir < 2 && !ledge[i]; ++dir)
+                    {
+                        Side const one = look(i, x, z, dir), other = look(i, x, z, dir + 2);
+                        ledge[i] = one != LEVEL && other != LEVEL && (one == LOWER || other == LOWER);
+                    }
+                }
+            }
+
+        // Spans of one kind that hang together. same(first, span): does it belong?
+        std::vector<unsigned int> group;
+        std::vector<std::pair<int, int>> where;
+        std::vector<uint8> seen;
+        auto groups = [&](auto&& same, auto&& found)
+        {
+            seen.assign(chf.spanCount, 0);
+            for (int z = 0; z < chf.height; ++z)
+                for (int x = 0; x < chf.width; ++x)
+                {
+                    rcCompactCell const& cell = chf.cells[x + z * chf.width];
+                    for (unsigned int i = cell.index; i < cell.index + cell.count; ++i)
+                    {
+                        if (seen[i] || !same(i, i))
+                            continue;
+                        group.assign(1, i);
+                        where.assign(1, { x, z });
+                        seen[i] = 1;
+                        for (size_t n = 0; n < group.size(); ++n)
+                            for (int dir = 0; dir < 4; ++dir)
+                            {
+                                int const con = rcGetCon(chf.spans[group[n]], dir);
+                                if (con == RC_NOT_CONNECTED)
+                                    continue;
+                                int const nx = where[n].first + rcGetDirOffsetX(dir), nz = where[n].second + rcGetDirOffsetY(dir);
+                                unsigned int const next = chf.cells[nx + nz * chf.width].index + con;
+                                if (seen[next] || !same(i, next))
+                                    continue;
+                                seen[next] = 1;
+                                group.push_back(next);
+                                where.push_back({ nx, nz });
+                            }
+                        found();
+                    }
+                }
+        };
+
+        bool any = false;
+        std::vector<uint8> const before(chf.areas, chf.areas + chf.spanCount);
+        groups([&](unsigned int, unsigned int i) { return ledge[i] != 0; }, [&]()
+        {
+            if (int(group.size()) < LEDGE_MIN_SPANS)
+                return;
+            any = true;
+            for (unsigned int span : group)
+                chf.areas[span] = NAV_AREA_LEDGE;
+        });
+        if (!any)
+            return false;
+
+        // Scraps of floor between ledges would be dropped in their turn, and with them the way across: stairs, and whole
+        // floors behind them, were cut off in Darnassus and Stormwind. They go with the ledge they lie beside.
+        groups([&](unsigned int from, unsigned int i) { return chf.areas[i] != RC_NULL_AREA && chf.areas[i] != NAV_AREA_LEDGE && chf.areas[i] == chf.areas[from]; }, [&]()
+        {
+            if (int(group.size()) >= LEDGE_MIN_SPANS)
+                return;
+            bool beside = false;
+            for (size_t n = 0; n < group.size() && !beside; ++n)
+                for (int dir = 0; dir < 4 && !beside; ++dir)
+                {
+                    int const con = rcGetCon(chf.spans[group[n]], dir);
+                    if (con != RC_NOT_CONNECTED)
+                        beside = chf.areas[chf.cells[where[n].first + rcGetDirOffsetX(dir) + (where[n].second + rcGetDirOffsetY(dir)) * chf.width].index + con] == NAV_AREA_LEDGE;
+                }
+            if (beside && (before[group[0]] == NAV_AREA_GROUND || before[group[0]] == NAV_AREA_ROAD))
+                for (unsigned int span : group)
+                    chf.areas[span] = NAV_AREA_LEDGE;
+        });
+        return true;
+    }
+
+    // Into how many parts without a way between them the mesh falls.
+    int MapBuilder::countParts(rcPolyMesh const& mesh)
+    {
+        std::vector<bool> seen(mesh.npolys, false);
+        std::vector<int> open;
+        int parts = 0;
+        for (int start = 0; start < mesh.npolys; ++start)
+        {
+            if (seen[start])
+                continue;
+            ++parts;
+            seen[start] = true;
+            open.assign(1, start);
+            while (!open.empty())
+            {
+                unsigned short const* neighbours = &mesh.polys[open.back() * 2 * mesh.nvp] + mesh.nvp;
+                open.pop_back();
+                for (int j = 0; j < mesh.nvp; ++j)
+                    if (neighbours[j] < mesh.npolys && !seen[neighbours[j]])
+                    {
+                        seen[neighbours[j]] = true;
+                        open.push_back(neighbours[j]);
+                    }
+            }
+        }
+        return parts;
+    }
+
     bool MapBuilder::buildCommonTile(const char* tileString, Tile& tile, rcConfig& tileCfg, float* tVerts, int tVertCount, int* tTris, int tTriCount, float* lVerts, int lVertCount,
                                      int* lTris, int lTriCount, uint8* lTriFlags, int32 roadMapId,
                                      G3D::Array<float> const* bridgeTris)
@@ -1162,32 +1310,62 @@ namespace MMAP
             markRoads(uint32(roadMapId), *tile.chf);
         if (bridgeTris)
             markBridges(*bridgeTris, *tile.chf);
-
-        if (!rcBuildDistanceField(m_rcContext, *tile.chf))
+        auto buildMesh = [&]() -> bool
         {
-            printf("%s Failed building distance field!                    \n", tileString);
-            return false;
-        }
+            if (!rcBuildDistanceField(m_rcContext, *tile.chf))
+            {
+                printf("%s Failed building distance field!                    \n", tileString);
+                return false;
+            }
 
-        if (!rcBuildRegions(m_rcContext, *tile.chf, tileCfg.borderSize, tileCfg.minRegionArea, tileCfg.mergeRegionArea))
-        {
-            printf("%s Failed building regions!                           \n", tileString);
-            return false;
-        }
+            if (!rcBuildRegions(m_rcContext, *tile.chf, tileCfg.borderSize, tileCfg.minRegionArea, tileCfg.mergeRegionArea))
+            {
+                printf("%s Failed building regions!                           \n", tileString);
+                return false;
+            }
 
-        tile.cset = rcAllocContourSet();
-        if (!tile.cset || !rcBuildContours(m_rcContext, *tile.chf, tileCfg.maxSimplificationError, tileCfg.maxEdgeLen, *tile.cset))
-        {
-            printf("%s Failed building contours!                          \n", tileString);
-            return false;
-        }
+            tile.cset = rcAllocContourSet();
+            if (!tile.cset || !rcBuildContours(m_rcContext, *tile.chf, tileCfg.maxSimplificationError, tileCfg.maxEdgeLen, *tile.cset))
+            {
+                printf("%s Failed building contours!                          \n", tileString);
+                return false;
+            }
 
-        // build polymesh
-        tile.pmesh = rcAllocPolyMesh();
-        if (!tile.pmesh || !rcBuildPolyMesh(m_rcContext, *tile.cset, tileCfg.maxVertsPerPoly, *tile.pmesh))
-        {
-            printf("%s Failed building polymesh!                          \n", tileString);
+            // build polymesh
+            tile.pmesh = rcAllocPolyMesh();
+            if (!tile.pmesh || !rcBuildPolyMesh(m_rcContext, *tile.cset, tileCfg.maxVertsPerPoly, *tile.pmesh))
+            {
+                printf("%s Failed building polymesh!                          \n", tileString);
+                return false;
+            }
+            return true;
+        };
+
+        if (!buildMesh())
             return false;
+
+        // Ledges are only a matter of looks: where marking them cuts a way in two, the block stays without.
+        if (roadMapId >= 0)
+        {
+            std::vector<uint8> const plain(tile.chf->areas, tile.chf->areas + tile.chf->spanCount);
+            if (markLedges(*tile.chf, tileCfg.borderSize))
+            {
+                int const parts = countParts(*tile.pmesh);
+                auto again = [&]()
+                {
+                    rcFreeContourSet(tile.cset);
+                    tile.cset = nullptr;
+                    rcFreePolyMesh(tile.pmesh);
+                    tile.pmesh = nullptr;
+                    return buildMesh();
+                };
+                if (!again() || countParts(*tile.pmesh) != parts)
+                {
+                    std::copy(plain.begin(), plain.end(), tile.chf->areas);
+                    if (!again())
+                        return false;
+                }
+            }
         }
 
         tile.dmesh = rcAllocPolyMeshDetail();

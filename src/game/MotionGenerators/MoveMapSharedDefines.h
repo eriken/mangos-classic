@@ -49,6 +49,8 @@ enum NavArea
     // Ground painted as road (contrib/extractor/roads.cpp). Below NAV_AREA_MIN_VALUE, so its polygons are flagged as
     // NAV_GROUND and every filter walks it as before; only a filter that prices areas tells it apart.
     NAV_AREA_ROAD           = 7,
+    // Kerbs, sides of stairs and the like (MapBuilder::markLedges): ordinary ground too, but bots prefer the floor.
+    NAV_AREA_LEDGE          = 6,
     NAV_AREA_MAX_VALUE      = NAV_AREA_GROUND,
     NAV_AREA_MIN_VALUE      = NAV_AREA_MAGMA_SLIME,
     NAV_AREA_ALL_MASK       = 0x3F // max allowed value

@@ -130,6 +130,8 @@ namespace MMAP
             // The decks of bridges are road too. A bridge is a model and has no road paint, so wading through the river
             // beside it was as cheap as crossing it.
             static void markBridges(G3D::Array<float> const& bridgeTris, rcCompactHeightfield& chf);
+            static bool markLedges(rcCompactHeightfield& chf, int borderSize);
+            static int countParts(rcPolyMesh const& mesh);
             std::map<uint32, std::shared_ptr<std::vector<uint8>>> m_roads;
             std::mutex m_roadsLock;
 

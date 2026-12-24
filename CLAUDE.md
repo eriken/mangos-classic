@@ -88,6 +88,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   itself (`MapBuilder::markBridges`, 2026-12-22): before, the way through the gully under Brill's bridge was as cheap as
   crossing it. A bot plans from the nearby travel node that makes the whole trip shortest, not from the nearest one, which
   can lie behind it (`TravelNodeMap::getRoute`). Tests: `movement_bridge_*`.
+  Kerbs, rims of platforms and the sides of stairs (narrow strips half a yard or more above the floor beside them) are
+  `NAV_AREA_LEDGE` (6, `MapBuilder::markLedges`, 2026-12-24); bots pay 8 for them, so they walk on the floor.
 - One spot in the navigation meshes cut in two (bots stop short, `rndbot debug <bot> position path <map x y z>|<map x y z>`
   says "No path found"): give its tile its own settings in `contrib/extractor_scripts/config.json` and rebuild only that tile,
   about 3 s: `MoveMapGen <map> --tile Y,X` with the other options from `extract.sh`, in a scratch `--workdir` with links to
