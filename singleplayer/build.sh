@@ -32,9 +32,6 @@ missing=()
 for f in cmake ninja ccache boost mysql@8.4 openssl@3; do
   brew --prefix "$f" >/dev/null 2>&1 || missing+=("$f")
 done
-# ICU: CMaNGOS needs uc, i18n and data; use the newest versioned keg (icu4c@79 and so on).
-ICU_ROOT="$(ls -d "$(brew --prefix)"/opt/icu4c@* 2>/dev/null | sort -V | tail -1 || true)"
-[[ -n "$ICU_ROOT" ]] || missing+=("icu4c@79")
 (( ${#missing[@]} == 0 )) || die "missing Homebrew packages: ${missing[*]} (brew install ${missing[*]})"
 
 if [[ "${1:-}" == "--clean" ]]; then
@@ -43,7 +40,6 @@ fi
 
 echo "mangos-classic: $(git -C "$REPO" rev-parse --short HEAD) ($(git -C "$REPO" branch --show-current))"
 echo "playerbots:     $(git -C "$PLAYERBOTS" rev-parse --short HEAD) ($(git -C "$PLAYERBOTS" branch --show-current))"
-echo "ICU:            $ICU_ROOT"
 echo "install to:     $PREFIX"
 
 MYSQL="$(brew --prefix mysql@8.4)"
@@ -57,7 +53,7 @@ cmake -G Ninja -S "$REPO" -B "$BUILD" \
   -DFETCHCONTENT_SOURCE_DIR_PLAYERBOTS="$PLAYERBOTS" \
   -DBoost_ARCHITECTURE=-arm64 \
   -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
-  -DICU_ROOT="$ICU_ROOT" \
+  -DSYSTEM_BOOST=ON -DSYSTEM_ZLIB=ON -DSYSTEM_BZIP2=ON -DSYSTEM_SQLITE=ON \
   -DCMAKE_PREFIX_PATH="$(brew --prefix);$MYSQL" \
   -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)" \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache \

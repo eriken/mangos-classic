@@ -137,8 +137,9 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
 
 ## What Phase 0 established (2026-12-17)
 
-- Native build: about 4 minutes on an M3 Pro; Homebrew `boost`, `mysql@8.4`, `icu4c@79` (the newest
-  versioned ICU; an older one fails the ICU check), `openssl@3`, `cmake`, `ninja`, `ccache`.
+- Native build: about 4 minutes on an M3 Pro; Homebrew `boost`, `mysql@8.4` (the database; the server
+  talks to it through Boost.MySQL since 2026-12-24), `openssl@3`, `cmake`, `ninja`, `ccache`. `build.sh` takes the
+  libraries of the system: without `SYSTEM_BOOST` and the like, CMake downloads them.
 - The extractors work on Apple Silicon (upstream blocks all ARM; our first commit allows Apple).
   dbc and maps about 1 min, vmaps under 30 s, mmaps about 4 min with 12 threads.
 - mmaps are required with playerbots: with `mmap.enabled = 0` mangosd stops at startup.
