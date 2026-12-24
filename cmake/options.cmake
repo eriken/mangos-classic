@@ -1,6 +1,7 @@
 option(DEBUG                                "Include additional debug-code in core"     OFF)
 option(WARNINGS                             "Show all warnings during compile"          OFF)
 option(POSTGRESQL                           "Use PostgreSQL"                            OFF)
+option(SQLITE                               "Use SQLite"                                OFF)
 option(PCH                                  "Use precompiled headers"                   ON)
 option(BUILD_GAME_SERVER                    "Build game server"                         ON)
 option(BUILD_LOGIN_SERVER                   "Build login server"                        ON)
@@ -14,6 +15,10 @@ option(BUILD_GIT_ID                         "Build git_id"                      
 option(BUILD_DOCS                           "Build documentation with doxygen"          OFF)
 option(CMAKE_INTERPROCEDURAL_OPTIMIZATION   "Enable link-time optimizations"            OFF)
 option(Boost_USE_STATIC_LIBS                "Link Boost statically"                     ON)
+option(SYSTEM_BOOST                         "Use the Boost installed on the system"     OFF)
+option(SYSTEM_ZLIB                          "Use the zlib installed on the system"      OFF)
+option(SYSTEM_BZIP2                         "Use the bzip2 installed on the system"     OFF)
+option(SYSTEM_SQLITE                        "Use the SQLite installed on the system"    OFF)
 set(DEV_BINARY_DIR ${CMAKE_BINARY_DIR} CACHE STRING "Executable directory on Windows")
 
 # TODO: options that should be checked/created:
@@ -31,6 +36,7 @@ message(STATUS
     DEBUG                   Include additional debug-code in core
     WARNINGS                Show all warnings during compile
     POSTGRESQL              Use PostgreSQL instead of mysql
+    SQLITE                  Use SQLite instead of mysql
     BUILD_GAME_SERVER       Build game server (core server)
     BUILD_LOGIN_SERVER      Build login server (auth server)
     BUILD_EXTRACTORS        Build map/dbc/vmap/mmap extractor
@@ -43,6 +49,14 @@ message(STATUS
     CMAKE_INTERPROCEDURAL_OPTIMIZATION Enable link-time optimizations
     Boost_USE_STATIC_LIBS   Link Boost statically (set it to OFF on systems
                                 that provide only shared Boost libraries)
+    BOOST_ROOT              Folder of the Boost to use. Boost is downloaded when neither
+                                BOOST_ROOT nor SYSTEM_BOOST is set
+    SYSTEM_BOOST            Use the Boost installed on the system
+    ZLIB_ROOT, BZip2_ROOT, SQLite3_ROOT
+                            Folder of the zlib, bzip2 or SQLite to use. They are downloaded
+                                when neither this nor SYSTEM_<name> is set
+    SYSTEM_ZLIB, SYSTEM_BZIP2, SYSTEM_SQLITE
+                            Use the one installed on the system
     BUILD_SCRIPTDEV         Build scriptdev. (Disable it to speedup build
                                 in dev mode by not including scripts)
 
