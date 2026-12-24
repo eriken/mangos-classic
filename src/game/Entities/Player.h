@@ -2443,10 +2443,19 @@ class Player : public Unit
             std::string roster;                             // the last group list sent
             uint32 auraTimer = 0;
             std::string auras;                              // whose auras, and which, the last times sent were of
+            struct Cast
+            {
+                ObjectGuid caster;
+                uint32 spell = 0;                           // 0: none
+                uint32 end = 0;                             // when it will be done, in the world's milliseconds
+                bool channeled = false;
+            };
+            std::map<std::string, Cast> casts;              // the last sent, by the message's first two parts
         };
         std::unique_ptr<Spectating> m_spectating;
         void SendSpectatedGroup(Player* target, uint32 diff);
         void SendSpectatedAuraTimes(Player* target, uint32 diff);
+        void SendSpectatedCasts(Player* target);
         void LoseSpectated();
         bool m_flyMode;                                     // set by SetCanFly, given back when the client loses it
         ObjectGuid m_curSelectionGuid;

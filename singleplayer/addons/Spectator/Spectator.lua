@@ -1,7 +1,8 @@
 -- The server sends a spectator the watched group as its own raid, and the name of the one the camera follows
 -- as an addon message with the prefix "Spectate" (Spectator.cpp). Nothing here is the player's own, only the experience
 -- of the one the camera follows is sent as if it were. The client knows which auras others have, but not for how long:
--- the server sends the times for the followed one and its target with the prefix "SpectateAuras".
+-- the server sends the times for the followed one and its target with the prefix "SpectateAuras". Nor does it tell an addon
+-- of others' casts: they come with the prefix "SpectateCast", for the followed one, its target and the rest of a party.
 
 local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local AURAS = 8
@@ -11,13 +12,15 @@ local watched               -- name of the one the camera follows
 local cells = {}
 local shown = {}            -- name of the member in each used cell
 local times = {}            -- "self" and "target": whose auras, and when each of them ends
+local casts = {}            -- by "self", "target" or "member" and the name: what it casts, or how the last cast ended
 
 -- The stock interface of the own character
 local HIDDEN = { "MainMenuBar", "MainMenuBarArtFrame", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft",
     "MultiBarRight", "PetActionBarFrame", "ShapeshiftBarFrame", "BonusActionBarFrame", "PlayerFrame", "TargetFrame",
     "PartyMemberFrame1", "PartyMemberFrame2", "PartyMemberFrame3", "PartyMemberFrame4", "BuffFrame", "TemporaryEnchantFrame",
     "ChatFrame1", "ChatFrame2", "ChatFrameMenuButton", "ChatFrame1Tab", "ChatFrame2Tab", "CastingBarFrame", "QuestWatchFrame",
-    "DurabilityFrame", "TutorialFrameParent", "TutorialFrame", "FramerateLabel", "UIErrorsFrame", "TicketStatusFrame" }
+    "DurabilityFrame", "MirrorTimer1", "MirrorTimer2", "MirrorTimer3",
+    "TutorialFrameParent", "TutorialFrame", "FramerateLabel", "UIErrorsFrame", "TicketStatusFrame" }
 
 local function Nothing() end
 
@@ -73,6 +76,60 @@ local function Panel(name, parent)
     return panel
 end
 
+-- A cast bar fills up, a channel runs out; after the end it stays a moment, green or red.
+local LINGER = 0.5
+
+local function CastBar(parent, height, size)
+    local bar = Bar(parent, height)
+    bar.spark = bar:CreateTexture(nil, "OVERLAY")
+    bar.spark:SetTexture("Interface\\CastingBar\\UI-CastingBar-Spark")
+    bar.spark:SetBlendMode("ADD")
+    bar.spark:SetWidth(height * 1.4)
+    bar.spark:SetHeight(height * 2.2)
+    bar.text = Text(bar, size, "LEFT")
+    bar.text:SetPoint("LEFT", bar, "LEFT", 4, 0)
+    bar.time = Text(bar, size, "RIGHT")
+    bar.time:SetPoint("RIGHT", bar, "RIGHT", -4, 0)
+    bar:SetMinMaxValues(0, 1)
+    bar:Hide()
+    return bar
+end
+
+local function FillCast(bar, who, name)
+    local cast = name and casts[who .. name]
+    local now = GetTime()
+    if not cast or cast.over and now > cast.over + LINGER or not cast.over and now > cast.ends + 1 then bar:Hide() return end
+
+    local left = math.max(cast.ends - now, 0)
+    local part = cast.over and 1 or cast.state == "channel" and left / cast.total or 1 - left / cast.total
+    part = math.min(math.max(part, 0), 1)
+    if cast.over and cast.stopped then bar:SetStatusBarColor(0.8, 0.1, 0.1)
+    elseif cast.over then bar:SetStatusBarColor(0.1, 0.7, 0.1)
+    elseif cast.state == "channel" then bar:SetStatusBarColor(0.2, 0.6, 0.2)
+    else bar:SetStatusBarColor(1, 0.7, 0) end
+    bar:SetValue(part)
+    bar:SetAlpha(cast.over and 1 - (now - cast.over) / LINGER or 1)
+    bar.text:SetText(cast.over and cast.stopped and "Interrupted" or cast.spell)
+    bar.time:SetText(cast.over and "" or string.format("%.1f", left))
+    if cast.over then bar.spark:Hide() else
+        bar.spark:SetPoint("CENTER", bar, "LEFT", part * bar:GetWidth(), 0)
+        bar.spark:Show()
+    end
+    bar:Show()
+end
+
+local function ReadCast(message)
+    local _, _, who, name, state, left, total, spell = string.find(message, "^(%a+)\t([^\t]*)\t(%a+)\t(%d+)\t(%d+)\t(.*)$")
+    if not who then return end
+    spell = string.gsub(spell, " %- No Text$", "")          -- names some spells have in the game's files, not meant to be read
+    if state == "cast" or state == "channel" then
+        casts[who .. name] = { state = state, spell = spell, ends = GetTime() + left / 1000, total = math.max(total / 1000, 0.1) }
+    elseif casts[who .. name] and not casts[who .. name].over then
+        casts[who .. name].over = GetTime()
+        casts[who .. name].stopped = state == "stopped"
+    end
+end
+
 function Spectator_Pick(index)
     if shown[index] then SendChatMessage(".spectate " .. shown[index], "SAY") end
 end
@@ -101,6 +158,9 @@ local function Cell(index)
     cell.xp:SetStatusBarColor(0.58, 0, 0.55)
     cell.xp.text = Text(cell.xp, 9, "CENTER")
     cell.xp.text:SetPoint("CENTER", cell.xp, "CENTER", 0, 0)
+    cell.cast = CastBar(cell, 9, 8)                         -- where the watched one has its experience
+    cell.cast:SetPoint("TOPLEFT", cell.power, "BOTTOMLEFT", 0, -16)
+    cell.cast:SetPoint("TOPRIGHT", cell.power, "BOTTOMRIGHT", 0, -16)
     cell.target = Text(cell, 10)
     cell.auras = {}
     for i = 1, AURAS do
@@ -317,13 +377,21 @@ enemy.target = Text(enemy, 10, "CENTER")
 enemy.target:SetPoint("BOTTOM", enemy, "BOTTOM", 0, 7)
 enemy:Hide()
 enemy.auras = AuraStrip()
-enemy.auras:SetPoint("TOP", enemy, "BOTTOM", 0, -6)
+enemy.auras:SetPoint("TOP", enemy, "BOTTOM", 0, -28)       -- with room for the cast bar
+enemy.cast = CastBar(enemy, 16, 11)
+enemy.cast:SetPoint("TOPLEFT", enemy, "BOTTOMLEFT", 8, -4)
+enemy.cast:SetPoint("TOPRIGHT", enemy, "BOTTOMRIGHT", -8, -4)
 
 local ownAuras = AuraStrip()
+
+local ownCast = CastBar(UIParent, 20, 12)                    -- where players know it from
+ownCast:SetWidth(260)
+ownCast:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 140)
 
 local function FillEnemy(unit)
     FillAuras(enemy.auras, unit, times.target)
     if not unit or not UnitExists(unit) then enemy:Hide() return end
+    enemy.unitName = UnitName(unit)
     local level = UnitLevel(unit) or 0
     local rank = UnitClassification(unit)
     enemy.name:SetText((UnitName(unit) or "") .. "  " .. (level > 0 and level or "??") .. (rank and rank ~= "normal" and " " .. rank or ""))
@@ -332,6 +400,15 @@ local function FillEnemy(unit)
     local its = unit .. "target"
     enemy.target:SetText(UnitExists(its) and "> " .. (UnitName(its) or "") or "")
     enemy:Show()
+end
+
+-- Each frame, or the bars would jerk
+local function UpdateCasts()
+    FillCast(ownCast, "self", watched)
+    if enemy:IsShown() then FillCast(enemy.cast, "target", enemy.unitName ~= watched and enemy.unitName) end
+    for index, cell in ipairs(cells) do
+        FillCast(cell.cast, "member", not cell.raid and shown[index] ~= watched and shown[index])
+    end
 end
 
 local function Update()
@@ -387,6 +464,8 @@ frame:SetScript("OnEvent", function()
         elseif arg1 == "SpectateAuras" then
             local _, _, who, name, buffs, debuffs = string.find(arg2, "^(%a+)\t([^\t]*)\t([%d,]*)\t([%d,]*)$")
             if who then times[who] = { name = name, ReadTimes(buffs), ReadTimes(debuffs) } end
+        elseif arg1 == "SpectateCast" then
+            ReadCast(arg2)
         end
     else
         HideStock()
@@ -395,6 +474,7 @@ frame:SetScript("OnEvent", function()
 end)
 local since = 0
 frame:SetScript("OnUpdate", function()
+    UpdateCasts()
     since = since + arg1
     if since < 0.1 then return end
     since = 0

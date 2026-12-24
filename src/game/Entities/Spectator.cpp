@@ -32,6 +32,7 @@
 #include "Maps/MapManager.h"
 #include "Server/WorldSession.h"
 #include "Social/SocialMgr.h"
+#include "Spells/Spell.h"
 #include "World/World.h"
 #ifdef ENABLE_PLAYERBOTS
 #include "playerbot/playerbot.h"
@@ -47,6 +48,7 @@ static const uint32 SPECTATE_STATS_INTERVAL = 1000;
 static const uint32 SPECTATE_REPEAT_INTERVAL = 5000;        // for a client that has reloaded its interface
 static const uint32 SPECTATE_LOST_TIME = 15000;
 static const uint32 SPECTATE_DISPLAY_ID = 11686;            // an invisible model
+static const uint32 SPECTATE_CAST_TOLERANCE = 250;          // a cast that ends no more than this too early was not interrupted
 static const float SPECTATE_BODY_DISTANCE = 300.0f;         // further than this the body is teleported (a hearthstone, a portal)
 static const float SPECTATE_BODY_TRAIL = 15.0f;             // the body glides after the target once it is further than this
 static const float SPECTATE_BODY_CATCH_UP = 1.0f;           // in about this many seconds
@@ -159,6 +161,7 @@ void Player::Spectate(Player* target)
     m_spectating->target = target->GetObjectGuid();
     m_spectating->viewed.Clear();
     m_spectating->roster.clear();
+    m_spectating->casts.clear();
     m_spectating->lost = 0;
     m_spectating->timer = SPECTATE_UPDATE_INTERVAL;
 
@@ -204,6 +207,11 @@ void Player::UpdateSpectating(uint32 diff)
 {
     if (!m_spectating || !m_spectating->target)
         return;
+
+    // A cast can be over in the time between two of the other updates.
+    if (IsInWorld() && !IsBeingTeleported())
+        if (Player* target = ObjectAccessor::FindPlayer(m_spectating->target); target && GetCamera().GetBody() == target)
+            SendSpectatedCasts(target);
 
     m_spectating->timer += diff;
     if (m_spectating->timer < SPECTATE_UPDATE_INTERVAL)
@@ -405,6 +413,65 @@ void Player::SendSpectatedAuraTimes(Player* target, uint32 diff)
     {
         if (message.empty())
             continue;
+
+        WorldPacket data;
+        ChatHandler::BuildChatPacket(data, CHAT_MSG_RAID, message.c_str(), LANG_ADDON, CHAT_TAG_NONE, target->GetObjectGuid(), target->GetName());
+        GetSession()->SendPacket(data);
+    }
+}
+
+// The client's interface learns of its own character's casts alone. Those of the target, of the target's target and of a
+// party go to it as CHAT_MSG_ADDON with the prefix "SpectateCast" and, separated by tabs: "self", "target" or "member", the
+// caster's name, the state, the milliseconds left and in all, and the spell's name. The state is "cast", "channel" (sent
+// at the start, and again when a hit has moved the end), "done" or "stopped".
+void Player::SendSpectatedCasts(Player* target)
+{
+    std::vector<std::pair<char const*, Unit const*>> units = { { "self", target } };
+    if (Unit const* its = target->GetTarget())
+        units.emplace_back("target", its);
+    if (Group* group = target->GetGroup(); group && group->GetMembersCount() <= MAX_GROUP_SIZE)
+        for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
+            if (Player const* member = itr->getSource(); member && member != target && member->IsInMap(target))
+                units.emplace_back("member", member);
+
+    if (m_spectating->casts.size() > 100)                   // every kind of creature it has fought
+        m_spectating->casts.clear();
+
+    uint32 const now = WorldTimer::getMSTime();
+    for (auto const& [who, unit] : units)
+    {
+        Spectating::Cast cast;
+        cast.caster = unit->GetObjectGuid();
+        uint32 total = 0;
+        Spell const* spell = unit->GetCurrentSpell(CURRENT_GENERIC_SPELL);
+        if (spell && (spell->getState() == SPELL_STATE_CASTING || spell->getState() == SPELL_STATE_DELAYED) && spell->GetCastTime() > 0)
+            total = spell->GetCastTime();
+        else if ((spell = unit->GetCurrentSpell(CURRENT_CHANNELED_SPELL)) && spell->getState() == SPELL_STATE_CHANNELING && spell->GetChannelDuration() > 0)
+        {
+            total = spell->GetChannelDuration();
+            cast.channeled = true;
+        }
+        if (total)
+        {
+            cast.spell = spell->m_spellInfo->Id;
+            cast.end = now + std::min(spell->GetCastedTime(), total);
+        }
+
+        // the two of them may share a name, and the target changes: only what goes on with one caster is one cast
+        Spectating::Cast& last = m_spectating->casts[std::string(who) + '\t' + unit->GetName()];
+        bool const same = last.caster == cast.caster && last.spell == cast.spell && last.channeled == cast.channeled;
+        if (same && (!cast.spell || std::abs(int32(cast.end - last.end)) < int32(SPECTATE_CAST_TOLERANCE)))
+            continue;
+
+        std::string message = std::string("SpectateCast\t") + who + '\t' + unit->GetName() + '\t';
+        if (cast.spell)
+            message += std::string(cast.channeled ? "channel" : "cast") + '\t' + std::to_string(cast.end - now) + '\t' + std::to_string(total) + '\t' + spell->m_spellInfo->SpellName[0];
+        else
+        {
+            bool const stopped = last.caster == cast.caster && !last.channeled && int32(last.end - now) > int32(SPECTATE_CAST_TOLERANCE);
+            message += std::string(stopped ? "stopped" : "done") + "\t0\t0\t";
+        }
+        last = cast;
 
         WorldPacket data;
         ChatHandler::BuildChatPacket(data, CHAT_MSG_RAID, message.c_str(), LANG_ADDON, CHAT_TAG_NONE, target->GetObjectGuid(), target->GetName());
