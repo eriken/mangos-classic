@@ -1,6 +1,7 @@
 -- The server sends a spectator the watched group as its own raid, and the name of the one the camera follows
 -- as an addon message with the prefix "Spectate" (Spectator.cpp). Nothing here is the player's own, only the experience
--- of the one the camera follows is sent as if it were.
+-- of the one the camera follows is sent as if it were. The client knows which auras others have, but not for how long:
+-- the server sends the times for the followed one and its target with the prefix "SpectateAuras".
 
 local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local AURAS = 8
@@ -9,6 +10,7 @@ local POWER = { [0] = { 0.2, 0.4, 1 }, [1] = { 0.9, 0.2, 0.2 }, [2] = { 1, 0.5, 
 local watched               -- name of the one the camera follows
 local cells = {}
 local shown = {}            -- name of the member in each used cell
+local times = {}            -- "self" and "target": whose auras, and when each of them ends
 
 -- The stock interface of the own character
 local HIDDEN = { "MainMenuBar", "MainMenuBarArtFrame", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft",
@@ -169,6 +171,85 @@ local function SetExperience(cell, name)
     cell.target:SetPoint("TOPLEFT", bar, "BOTTOMLEFT", 0, -3)
 end
 
+-- "12,0,300": seconds left, 0 for no end
+local function ReadTimes(list)
+    local ends = {}
+    for seconds in string.gfind(list, "%d+") do
+        local left = tonumber(seconds)
+        table.insert(ends, left > 0 and GetTime() + left or 0)
+    end
+    return ends
+end
+
+local function TimeLeft(left)
+    if left >= 3600 then return math.floor(left / 3600 + 0.5) .. "h" end
+    if left >= 60 then return math.floor(left / 60 + 0.5) .. "m" end
+    return math.ceil(left) .. ""
+end
+
+-- The icons of a unit: buffs first, debuffs in rows of their own below, in a red border, both with stacks and time left
+local ICON, ROW, MOST = 22, 8, 16
+
+local function AuraIcon(strip, index)
+    if strip.icons[index] then return strip.icons[index] end
+
+    local icon = CreateFrame("Frame", nil, strip)
+    icon:SetWidth(ICON)
+    icon:SetHeight(ICON)
+    icon.border = icon:CreateTexture(nil, "BACKGROUND")
+    icon.border:SetPoint("TOPLEFT", icon, "TOPLEFT", -2, 2)
+    icon.border:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 2, -2)
+    icon.texture = icon:CreateTexture(nil, "ARTWORK")
+    icon.texture:SetAllPoints(icon)
+    icon.count = Text(icon, 10, "RIGHT")
+    icon.count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, 0)
+    icon.time = Text(icon, 9, "CENTER")
+    icon.time:SetPoint("TOP", icon, "BOTTOM", 0, -2)
+    strip.icons[index] = icon
+    return icon
+end
+
+local function AuraStrip()
+    local strip = CreateFrame("Frame", nil, UIParent)
+    strip:SetWidth(ROW * (ICON + 6))
+    strip:SetHeight(1)
+    strip.icons = {}
+    return strip
+end
+
+local function FillAuras(strip, unit, known)
+    if not unit or not UnitExists(unit) then strip:Hide() return end
+
+    local used, top = 0, 0
+    for half, read in ipairs({ UnitBuff, UnitDebuff }) do
+        local count = 0
+        while count < MOST and read(unit, count + 1) do count = count + 1 end
+        -- the times come apart from the auras: with another number of them, they are of other auras
+        local all = count
+        while read(unit, all + 1) do all = all + 1 end
+        local ends = known and known.name == UnitName(unit) and known[half]
+        if ends and table.getn(ends) ~= all then ends = nil end
+
+        for i = 1, count do
+            local texture, stacks = read(unit, i)
+            used = used + 1
+            local icon = AuraIcon(strip, used)
+            local row = math.floor((i - 1) / ROW)
+            icon:ClearAllPoints()
+            icon:SetPoint("TOPLEFT", strip, "TOPLEFT", (i - 1 - row * ROW) * (ICON + 6), -top - row * (ICON + 16))
+            icon.texture:SetTexture(texture)
+            if half == 1 then icon.border:SetTexture(0, 0, 0, 0.8) else icon.border:SetTexture(0.9, 0.1, 0.1, 1) end
+            icon.count:SetText(stacks and stacks > 1 and stacks or "")
+            local left = ends and ends[i] > 0 and ends[i] - GetTime()
+            icon.time:SetText(left and left > 0 and TimeLeft(left) or "")
+            icon:Show()
+        end
+        top = top + math.ceil(count / ROW) * (ICON + 16)
+    end
+    for i = used + 1, table.getn(strip.icons) do strip.icons[i]:Hide() end
+    strip:Show()
+end
+
 local function Fill(cell, unit)
     local _, class = UnitClass(unit)
     local color = class and RAID_CLASS_COLORS and RAID_CLASS_COLORS[class] or { r = 1, g = 1, b = 1 }
@@ -190,7 +271,7 @@ local function Fill(cell, unit)
     cell.target:SetText(not cell.raid and UnitExists(target) and "> " .. (UnitName(target) or "") or "")
 
     local used = 0
-    if not cell.raid then
+    if not cell.raid and name ~= watched then               -- the watched one has its own, larger ones
         for i = 1, 16 do
             local texture = UnitDebuff(unit, i)
             if not texture or used >= AURAS then break end
@@ -235,8 +316,13 @@ enemy.health.text:SetPoint("CENTER", enemy.health, "CENTER", 0, 0)
 enemy.target = Text(enemy, 10, "CENTER")
 enemy.target:SetPoint("BOTTOM", enemy, "BOTTOM", 0, 7)
 enemy:Hide()
+enemy.auras = AuraStrip()
+enemy.auras:SetPoint("TOP", enemy, "BOTTOM", 0, -6)
+
+local ownAuras = AuraStrip()
 
 local function FillEnemy(unit)
+    FillAuras(enemy.auras, unit, times.target)
     if not unit or not UnitExists(unit) then enemy:Hide() return end
     local level = UnitLevel(unit) or 0
     local rank = UnitClassification(unit)
@@ -258,7 +344,7 @@ local function Update()
     end
 
     local raid = table.getn(units) > 5
-    local enemyUnit
+    local enemyUnit, watchedUnit
     for index, member in ipairs(units) do
         local cell = Cell(index)
         local row = rows[member.group] or 0
@@ -267,7 +353,15 @@ local function Update()
         shown[index] = member.name
         Fill(cell, member.unit)
         cell:Show()
-        if member.name == watched then enemyUnit = member.unit .. "target" end
+        if member.name == watched then
+            watchedUnit, enemyUnit = member.unit, member.unit .. "target"
+            ownAuras:ClearAllPoints()
+            if raid then                                    -- the cells of the other groups are beside it
+                ownAuras:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 120)
+            else
+                ownAuras:SetPoint("TOPLEFT", cell, "TOPRIGHT", 8, -4)
+            end
+        end
     end
     for index = table.getn(units) + 1, table.getn(cells) do
         cells[index]:Hide()
@@ -280,6 +374,7 @@ local function Update()
     for group in pairs(rows) do if group > 4 then low = true end end
     enemy:SetPoint("TOP", UIParent, "TOP", 0, low and -264 or -14)
     FillEnemy(enemyUnit)
+    FillAuras(ownAuras, watchedUnit, times.self)
 end
 
 local frame = CreateFrame("Frame", "SpectatorFrame", UIParent)
@@ -287,7 +382,12 @@ frame:RegisterEvent("CHAT_MSG_ADDON")
 frame:RegisterEvent("PLAYER_ENTERING_WORLD")
 frame:SetScript("OnEvent", function()
     if event == "CHAT_MSG_ADDON" then
-        if arg1 == "Spectate" then watched = arg2 end
+        if arg1 == "Spectate" then
+            watched = arg2
+        elseif arg1 == "SpectateAuras" then
+            local _, _, who, name, buffs, debuffs = string.find(arg2, "^(%a+)\t([^\t]*)\t([%d,]*)\t([%d,]*)$")
+            if who then times[who] = { name = name, ReadTimes(buffs), ReadTimes(debuffs) } end
+        end
     else
         HideStock()
         BindKeys()

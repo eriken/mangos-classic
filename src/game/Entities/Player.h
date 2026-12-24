@@ -2441,9 +2441,12 @@ class Player : public Unit
             uint32 repeat = 0;
             uint32 stats = 0;
             std::string roster;                             // the last group list sent
+            uint32 auraTimer = 0;
+            std::string auras;                              // whose auras, and which, the last times sent were of
         };
         std::unique_ptr<Spectating> m_spectating;
         void SendSpectatedGroup(Player* target, uint32 diff);
+        void SendSpectatedAuraTimes(Player* target, uint32 diff);
         void LoseSpectated();
         bool m_flyMode;                                     // set by SetCanFly, given back when the client loses it
         ObjectGuid m_curSelectionGuid;

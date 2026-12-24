@@ -525,6 +525,10 @@ void Object::BuildValuesUpdate(uint8 updatetype, ByteBuffer* data, UpdateMask* u
                         value &= ~UNIT_FLAG_UNINTERACTIBLE;
                     }
 
+                    // The client lists the buffs of an enemy only with this flag
+                    if (target->IsSpectating())
+                        value |= UNIT_FLAG_AURAS_VISIBLE;
+
                     // Client bug workaround: Fix for missing chat channels when resuming taxi flight on login
                     // Client does not send any chat joining attempts by itself when taxi flag is on
                     if (target == this && (value & UNIT_FLAG_TAXI_FLIGHT))
@@ -836,6 +840,10 @@ void Object::_SetCreateBits(UpdateMask& updateMask, Player* target) const
     for (uint16 index = 0; index < m_valuesCount; ++index)
         if (GetUInt32Value(index) != 0 && (flags[index] & visibleFlag))
             updateMask.SetBit(index);
+
+    // never empty for a spectator, see BuildValuesUpdate
+    if (isType(TYPEMASK_UNIT) && target->IsSpectating())
+        updateMask.SetBit(UNIT_FIELD_FLAGS);
 }
 
 void Object::SetInt32Value(uint16 index, int32 value)

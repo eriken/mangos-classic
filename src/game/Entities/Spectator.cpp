@@ -283,6 +283,7 @@ void Player::UpdateSpectating(uint32 diff)
     }
 
     SendSpectatedGroup(target, elapsed);
+    SendSpectatedAuraTimes(target, elapsed);
 }
 
 void Player::SendSpectatedGroup(Player* target, uint32 diff)
@@ -345,6 +346,68 @@ void Player::SendSpectatedGroup(Player* target, uint32 diff)
 
         WorldPacket data;
         WorldSession::BuildPartyMemberStatsFullPacket(player, data);
+        GetSession()->SendPacket(data);
+    }
+}
+
+// Whether the client lists an aura of this spell among the buffs and debuffs of a unit
+static bool IsListedAura(SpellEntry const* spellInfo)
+{
+    return !spellInfo->HasAttribute(SPELL_ATTR_DO_NOT_DISPLAY) && !spellInfo->HasAttribute(SPELL_ATTR_EX_NO_AURA_ICON) &&
+           !spellInfo->RequiredAuraVision &&
+           !IsSpellHaveAura(spellInfo, SPELL_AURA_TRACK_CREATURES) && !IsSpellHaveAura(spellInfo, SPELL_AURA_TRACK_RESOURCES) &&
+           !IsSpellHaveAura(spellInfo, SPELL_AURA_TRACK_STEALTHED);
+}
+
+// The client reads icons and stacks of auras from the units themselves, but is told the time left of its own character's
+// alone. So the seconds left on those of the target and of the target's target go to the interface, in the order in which
+// the client lists them: CHAT_MSG_ADDON with the prefix "SpectateAuras" and "<self or target> <name> <buffs> <debuffs>",
+// separated by tabs, the times by commas; 0 is an aura without an end.
+void Player::SendSpectatedAuraTimes(Player* target, uint32 diff)
+{
+    Unit const* const units[] = { target, target->GetTarget() };
+    std::string auras;
+    std::string messages[2];
+    for (uint32 i = 0; i < 2; ++i)
+    {
+        if (!units[i])
+            continue;
+
+        SpellAuraHolder const* slots[MAX_AURAS] = {};
+        for (auto const& holder : units[i]->GetSpellAuraHolderMap())
+            if (holder.second->GetAuraSlot() < MAX_AURAS && IsListedAura(holder.second->GetSpellProto()))
+                slots[holder.second->GetAuraSlot()] = holder.second;
+
+        std::string times[2];
+        auras += units[i]->GetObjectGuid().GetString();
+        for (uint32 slot = 0; slot < MAX_AURAS; ++slot)
+        {
+            if (!slots[slot])
+                continue;
+
+            int32 const left = slots[slot]->IsPermanent() ? 0 : std::max(slots[slot]->GetAuraDuration(), 0);
+            std::string& list = times[slot < MAX_POSITIVE_AURAS ? 0 : 1];
+            if (!list.empty())
+                list += ',';
+            list += std::to_string((left + IN_MILLISECONDS - 1) / IN_MILLISECONDS);
+            auras += ' ' + std::to_string(slot) + ':' + std::to_string(slots[slot]->GetId());
+        }
+        messages[i] = std::string("SpectateAuras\t") + (i ? "target" : "self") + '\t' + units[i]->GetName() + '\t' + times[0] + '\t' + times[1];
+    }
+
+    m_spectating->auraTimer += diff;
+    if (auras == m_spectating->auras && m_spectating->auraTimer < SPECTATE_STATS_INTERVAL)
+        return;
+    m_spectating->auraTimer = 0;
+    m_spectating->auras = auras;
+
+    for (std::string const& message : messages)
+    {
+        if (message.empty())
+            continue;
+
+        WorldPacket data;
+        ChatHandler::BuildChatPacket(data, CHAT_MSG_RAID, message.c_str(), LANG_ADDON, CHAT_TAG_NONE, target->GetObjectGuid(), target->GetName());
         GetSession()->SendPacket(data);
     }
 }
