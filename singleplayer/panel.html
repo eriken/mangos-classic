@@ -749,7 +749,7 @@ function mark() {
 }
 let looked = 0, current = "", seen = "";  // current: the link to the opened character; seen: what its sheet shows
 async function route() {
-  const [page, id] = location.hash.slice(1).split("/"), mine = ++looked;
+  const [page, id, whom] = location.hash.slice(1).split("/"), mine = ++looked;
   hideTip();
   leaveModel();
   current = seen = "";
@@ -757,7 +757,7 @@ async function route() {
   for (const name of ["tests", "characters", "auctions", "metrics"]) $("page-" + name).hidden = name !== shown;
   for (const a of document.querySelectorAll("nav a")) a.hash === "#" + shown ? a.setAttribute("aria-current", "page") : a.removeAttribute("aria-current");
   clearTimeout(metricsTimer);
-  const opened = !!id && (shown === "metrics" ? id in LISTS : shown === "auctions" ? GOODS.test(id) : /^\w+$/.test(id));
+  const opened = !!id && (shown === "metrics" ? id in LISTS : shown === "auctions" ? GOODS.test(id) || (id === "character" && /^\w+$/.test(whom)) : /^\w+$/.test(id));
   if (!opened) $("sheet").close();
   else {
     $("sheet-note").hidden = true;
@@ -771,11 +771,14 @@ async function route() {
     else if (state) showTests();
     return;
   }
-  if (shown === "auctions") { auctionList().start(); auctionList().again(); if (opened) showGoods(id, mine); return; }
+  if (shown === "auctions") { auctionList().start(); auctionList().again(); if (opened) id === "character" ? showCharacter(whom, mine) : showGoods(id, mine); return; }
   characterList.start();
   current = opened ? location.hash : "";
   mark();
-  if (!opened) return;
+  if (opened) showCharacter(id, mine);
+}
+// A character over the page: over the list of them, or over the auctions (#auctions/character/<number>).
+async function showCharacter(id, mine) {
   const sheet = $("sheet-body");
   try {
     const data = await api(`/api/characters/${id}`);
@@ -797,8 +800,8 @@ $("sheet").onmousedown = e => { if (e.target === $("sheet")) closeSheet(); };
 $("sheet").oncancel = e => { e.preventDefault(); closeSheet(); };
 // The list and the opened character again every 15 seconds. Not while a tooltip is open or text is selected in it.
 setInterval(async () => {
-  if (document.hidden || $("page-characters").hidden) return;
-  if (getSelection().isCollapsed) characterList.again();
+  if (document.hidden) return;
+  if (!$("page-characters").hidden && getSelection().isCollapsed) characterList.again();
   const sheet = $("sheet-body"), id = current.split("/")[1], mine = looked;
   if (!id || !seen) return;
   try {
@@ -836,7 +839,7 @@ const goodsLink = (i, house = at.house) => `#auctions/${house}-${i.id}-${i.suffi
 const goods = (i, n) => el("td", {}, el("span", { className: "goods " + i.quality }, tip(icon(i), i), el("a", { href: goodsLink(i) }, i.name), n > 1 && el("span", { className: "sub" }, "× " + n)));
 const kindOf = i => cell(i.kind ? `${i.class}, ${i.kind}` : i.class, "wide");
 // The server's own goods belong to nobody; a test's bot is gone when the test is over.
-const person = (p, none, className = "") => el("td", { className }, !p ? el("span", { className: "dim" }, none) : p.name ? el("a", { href: "#characters/" + p.id }, p.name) : el("span", { className: "dim" }, "Deleted character"));
+const person = (p, none, className = "") => el("td", { className }, !p ? el("span", { className: "dim" }, none) : p.name ? el("a", { href: "#auctions/character/" + p.id }, p.name) : el("span", { className: "dim" }, "Deleted character"));
 const OUTCOMES = { up: "For sale", sold: "Sold", expired: "Expired", withdrawn: "Withdrawn" };
 const AUCTION_VIEWS = {
   sale: { word: "item", key: r => r.item.id + "-" + r.item.suffix, columns: [["name", "Item"], ["kind", "Type", "wide"], ["level", "Item level", "num wide"], ["pieces", "Pieces", "num"], ["auctions", "Auctions", "num medium"],
@@ -1017,7 +1020,7 @@ route();
 
 refresh().then(() => {
   search();
-  if (location.hash.startsWith("#characters/")) route();  // again, now that it is known who is in a test
+  if (/^#(characters|auctions\/character)\//.test(location.hash)) route();  // again, now that it is known who is in a test
 });
 </script>
 </body>
