@@ -144,6 +144,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
 - The Metrics page (`panel_metrics.py`) is about the world bots: deaths, repeats, fights lost alone, levels and potions, each
   beside the period before, by class, bot, zone, killer and errand. The first 100 bots and the newer ones can be
   told apart (by guid): new waves die a lot at level 1 and would hide a change among the others.
+  Its figures don't grow with the number of bots: rates are per bot a day, by the time each bot has been there; the rest are
+  shares or averages. Keep it so for new ones.
 - Accounts: upstream's seeded local test accounts, password equal to the name: `ADMINISTRATOR` (GM
   level 3), `GAMEMASTER`, `MODERATOR`, `PLAYER`.
 - Play: `cd <root>/benilla && WOW_DATA=/path/to/WoW/Data cargo run --release -p benilla`.

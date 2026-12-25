@@ -1,5 +1,7 @@
 """How the world bots get on, for panel.py: from the logs playerbots writes (deaths.csv, fights.csv, potions.csv) and
-the characters database. Reads only."""
+the characters database. Reads only.
+
+Sums are given per bot a day, by the time each bot has been there, so that they can be compared however many bots there are."""
 import collections
 import csv
 import datetime
@@ -62,8 +64,10 @@ class Metrics:
         since = stamp(start)
         died, begins = deaths.read_deaths(set(bots))
         recent, earlier = [d for d in died if d["at"] >= start], [d for d in died if before <= d["at"] < start]
-        # A new bot has only been there for part of the time.
-        alive = {name: min(hours, b["played"]) for name, b in bots.items()}
+
+        def days(begin, end, some=bots):
+            """What these bots together have been there for, from begin to end hours ago. A new bot missed part of it."""
+            return sum(max(0, min(begin, b["played"]) - end) for b in some.values()) / 24
 
         def again(some):
             last, n = {}, 0
@@ -100,31 +104,33 @@ class Metrics:
         chart = [0] * bars
         for d in recent:
             chart[min(bars - 1, int((d["at"] - start) / width))] += 1
-        # Else there is nothing to compare with.
-        whole = begins is not None and begins <= before and any(b["played"] > hours for b in bots.values())
+        there = [days(hours, 0), days(hours * 2, hours)]
+        # Else there is nothing, or too little, to compare with.
+        whole = begins is not None and begins <= before and there[1] > there[0] / 10
         pair = lambda new, old: [new, old if whole else None]
         share = lambda n, of: n / of if of else None
+        a_day = lambda new, old: pair(share(new, there[0]), share(old, there[1]))
         classes = []
         for name in sorted({b["class"] for b in bots.values()}):
             mine = {n: b for n, b in bots.items() if b["class"] == name}
-            n, days = sum(d["bot"] in mine for d in recent), sum(alive[m] for m in mine) / 24
+            time = days(hours, 0, mine)
             fought, fell = by_class[name]
-            classes.append({"class": name, "bots": len(mine), "level": mean(b["level"] for b in mine.values()), "deaths": n,
-                            "per_day": share(n, days), "fights": fought, "lost": share(fell, fought),
-                            "gained": sum(gained[0].get(m, 0) for m in mine), "quests": mean(b["quests"] for b in mine.values()),
+            classes.append({"class": name, "bots": len(mine), "level": mean(b["level"] for b in mine.values()),
+                            "deaths": share(sum(d["bot"] in mine for d in recent), time), "fights": share(fought, time), "lost": share(fell, fought),
+                            "gained": share(sum(gained[0].get(m, 0) for m in mine), time), "quests": mean(b["quests"] for b in mine.values()),
                             "money": mean(b["money"] for b in mine.values())})
         of = {b: bots[b] for b in bots}
         most = {by: [[key, n] for key, n in collections.Counter(map(BY[by], recent)).most_common(10)] for by in ("bot", "zone", "cause", "doing")}
         most["bot"] = [[key, n, f"{of[key]['level']} {of[key]['class']}"] for key, n in most["bot"]]
         return {
             "hours": hours, "bots": len(bots), "log_begins": begins.strftime("%d %b %H:%M") if begins else None,
-            "deaths": pair(len(recent) / hours, len(earlier) / hours), "again": pair(share(again(recent), len(recent)), share(again(earlier), len(earlier))),
-            "per_day": share(len(recent), sum(alive.values()) / 24),
+            "died": len(recent), "deaths": a_day(len(recent), len(earlier)), "again": pair(share(again(recent), len(recent)), share(again(earlier), len(earlier))),
             "lost": pair(share(lost[0], solo[0]), share(lost[1], solo[1])), "fights": solo[0],
-            "gained": pair(sum(gained[0].values()), sum(gained[1].values())), "drunk": pair(drunk[0] / hours, drunk[1] / hours),
+            "gained": a_day(sum(gained[0].values()), sum(gained[1].values())), "drunk": a_day(*drunk),
             "level": mean(b["level"] for b in bots.values()),
             "chart": [{"from": (start + width * i).strftime("%H:%M" if hours <= 24 else "%d %b %H:%M"),
-                       "to": (start + width * (i + 1)).strftime("%H:%M"), "deaths": n, "per_hour": n * bars / hours} for i, n in enumerate(chart)],
+                       "to": (start + width * (i + 1)).strftime("%H:%M"), "deaths": n,
+                       "a_day": share(n, days(hours * (bars - i) / bars, hours * (bars - i - 1) / bars))} for i, n in enumerate(chart)],
             "gaps": [{"gap": gap, "fights": n, "lost": share(fell, n)} for gap, (n, fell) in sorted(by_gap.items())],
             "levels": sorted(collections.Counter(b["level"] for b in bots.values()).items()),
             "classes": classes, "most": most}

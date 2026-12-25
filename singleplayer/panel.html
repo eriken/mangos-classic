@@ -957,12 +957,12 @@ function classTable(classes) {
     const { key, down } = classSort;
     body.replaceChildren(...[...classes].sort((a, b) => (a[key] == null) - (b[key] == null) || (a[key] < b[key] ? -1 : a[key] > b[key] ? 1 : 0) * (down ? -1 : 1)).map(c => {
       const link = deathsLink("class", c.class);
-      return row(link, cell(el("a", { href: link }, c.class)), cell(c.bots, "num medium"), cell(fixed(c.level), "num"), cell(c.gained, "num medium"), cell(c.deaths, "num"), cell(fixed(c.per_day), "num"),
-        cell(c.fights.toLocaleString("en"), "num medium"), cell(percent(c.lost), "num medium"), cell(fixed(c.quests, 0), "num wide"), cell(money(Math.round(c.money)), "num wide"));
+      return row(link, cell(el("a", { href: link }, c.class)), cell(c.bots, "num medium"), cell(fixed(c.level), "num"), cell(fixed(c.gained), "num medium"), cell(fixed(c.deaths), "num"),
+        cell(fixed(c.fights, 0), "num medium"), cell(percent(c.lost), "num medium"), cell(fixed(c.quests, 0), "num wide"), cell(money(Math.round(c.money)), "num wide"));
     }));
   };
-  headings(head, [["class", "Class"], ["bots", "Bots", "num medium"], ["level", "Level", "num", "On average"], ["gained", "Levels gained", "num medium"], ["deaths", "Deaths", "num"], ["per_day", "Per bot a day", "num", "Deaths, by the time each bot has been there"],
-    ["fights", "Fights alone", "num medium"], ["lost", "Fights lost", "num medium", "Fights a bot chose by itself and died in"], ["quests", "Quests done", "num wide", "On average, since the bot was made"], ["money", "Money", "num wide", "On average"]], classSort, fill);
+  headings(head, [["class", "Class"], ["bots", "Bots", "num medium"], ["level", "Level", "num", "On average"], ["gained", "Levels a day", "num medium", "Gained per bot a day"], ["deaths", "Deaths a day", "num", "Per bot a day, by the time each bot has been there"],
+    ["fights", "Fights a day", "num medium", "Fights a bot chose by itself, per bot a day"], ["lost", "Fights lost", "num medium", "Fights a bot chose by itself and died in"], ["quests", "Quests done", "num wide", "On average, since the bot was made"], ["money", "Money", "num wide", "On average"]], classSort, fill);
   fill();
   return el("table", { className: "rows" }, el("thead", {}, head), body);
 }
@@ -979,24 +979,26 @@ async function showMetrics() {
   const span = spanned(m.hours), every = m.chart.length > 12 ? 4 : 2;
   draw("metrics-body", m, () => {
     if (!m.bots) return [el("p", { className: "sub" }, "No bot matches.")];
-    const most = Object.entries(m.most).map(([by, rows]) => el("table", { className: "rows" }, el("thead", {}, el("tr", {}, el("th", {}, LISTS[by]), el("th", { className: "num" }, "Deaths"))),
-      el("tbody", {}, ...rows.map(([value, n, more]) => row(deathsLink(by, value), el("td", {}, el("a", { href: deathsLink(by, value) }, value || "Unknown"), more && el("span", { className: "sub" }, "  " + more)), cell(n, "num"))),
+    // One bot's deaths are a number, those of all of them a part of the whole.
+    const part = (by, n) => by === "bot" ? cell(n, "num") : el("td", { className: "num", title: count(n, "death") }, percent(n / m.died));
+    const most = Object.entries(m.most).map(([by, rows]) => el("table", { className: "rows" }, el("thead", {}, el("tr", {}, el("th", {}, LISTS[by]), el("th", { className: "num" }, by === "bot" ? "Deaths" : "Of all deaths"))),
+      el("tbody", {}, ...rows.map(([value, n, more]) => row(deathsLink(by, value), el("td", {}, el("a", { href: deathsLink(by, value) }, value || "Unknown"), more && el("span", { className: "sub" }, "  " + more)), part(by, n))),
         !rows.length && el("tr", {}, cell("None", "dim"), cell("", "num")))));
     return [el("div", { className: "tiles" },
-      tile("Deaths an hour", m.deaths, fixed, "less", `${fixed(m.per_day)} per bot a day`),
+      tile("Deaths per bot a day", m.deaths, fixed, "less", `${count(m.died, "death")} in the last ${span}`),
       tile("Died again within 30 minutes", m.again, percent, "less", "Share of the deaths that followed another of the same bot"),
       tile("Fights lost", m.lost, percent, "less", `Of ${m.fights.toLocaleString("en")} fights a bot chose by itself`),
-      tile("Levels gained", m.gained, n => n.toLocaleString("en"), "more", "By all these bots together"),
-      tile("Potions drunk an hour", m.drunk, fixed, null, "By all these bots together")),
+      tile("Levels gained per bot a day", m.gained, n => fixed(n, 2), "more", "By the time each bot has been there"),
+      tile("Potions drunk per bot a day", m.drunk, fixed, null, "By the time each bot has been there")),
     el("div", { className: "charts" },
-      chart("Deaths an hour", `Over the last ${span}`, m.chart.map((b, i) => ({ value: b.per_hour, label: i % every ? "" : b.from, tip: [`${b.from} to ${b.to}`, count(b.deaths, "death"), m.hours !== 24 && `${fixed(b.per_hour)} an hour`].filter(Boolean) })), n => n.toLocaleString("en")),
+      chart("Deaths per bot a day", `Over the last ${span}`, m.chart.map((b, i) => ({ value: b.a_day, label: i % every ? "" : b.from, tip: [`${b.from} to ${b.to}`, b.a_day != null && `${fixed(b.a_day)} per bot a day`, count(b.deaths, "death")].filter(Boolean) })), n => n.toLocaleString("en")),
       chart("Fights lost, by the mob’s level", "Alone, against the bot’s own level", m.gaps.map(g => {
         const name = (g.gap > 0 ? "+" : g.gap < 0 ? "−" : "") + Math.abs(g.gap), end = g.gap === -5 || g.gap === 4 ? " or more" : "";
         return { value: g.lost * 100, label: name, text: fixed(g.lost * 100, 0) + "%", tip: [g.gap ? `${Math.abs(g.gap)} ${Math.abs(g.gap) === 1 ? "level" : "levels"} ${g.gap > 0 ? "above" : "below"}${end}` : "The same level", `${percent(g.lost)} lost`, count(g.fights, "fight")] };
       }), n => n + "%"),
       (() => {
         const levels = new Map(m.levels), low = Math.min(...levels.keys()), high = Math.max(...levels.keys()), all = Array.from({ length: high - low + 1 }, (_, i) => low + i), gap = all.length > 12 ? 5 : 1;
-        return chart("Bots by level", `On average level ${fixed(m.level)}`, all.map(l => ({ value: levels.get(l) || 0, label: gap === 1 || l % gap === 0 ? String(l) : "", tip: ["Level " + l, count(levels.get(l) || 0, "bot")] })), n => n.toLocaleString("en"));
+        return chart("Bots by level", `On average level ${fixed(m.level)}`, all.map(l => ({ value: (levels.get(l) || 0) / m.bots * 100, label: gap === 1 || l % gap === 0 ? String(l) : "", tip: ["Level " + l, `${percent((levels.get(l) || 0) / m.bots)} of the bots`, count(levels.get(l) || 0, "bot")] })), n => n + "%");
       })()),
     classTable(m.classes), el("div", { className: "lists" }, ...most)];
   });
