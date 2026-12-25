@@ -16,8 +16,10 @@ FIRST_100 = (1476, 1575)  # guids of the bots of 2026-12-19 and 20; later ones c
 FACTIONS = {"alliance": (1, 3, 4, 7), "horde": (2, 5, 6, 8)}
 AGAIN = datetime.timedelta(minutes=30)
 SHOWN = 200  # deaths in one list
+LATEST = 10  # and on the page itself
 BY = {"class": lambda d: d["class"].capitalize(), "bot": lambda d: d["bot"], "zone": lambda d: d["zone"],
       "cause": lambda d: re.sub(r" \(\d+\)$", "", d["cause"]),  # whatever its level
+      "all": lambda d: "All deaths",
       "doing": lambda d: d["doing"].split(" [")[0]}  # "loot [A] from [B]" is looting
 
 
@@ -33,6 +35,12 @@ def lines(name, since, names):
             for row in csv.reader(f):
                 if len(row) > 8 and row[0] >= since and row[1] in names:
                     yield row
+
+
+def listed(some, bots):
+    """Deaths as the page lists them."""
+    return [{"at": d["at"].strftime("%d %b %H:%M"), "bot": d["bot"], "id": bots[d["bot"]]["id"], "class": d["class"].capitalize(), "level": d["level"],
+             "zone": d["zone"], "cause": d["cause"], "doing": d["doing"], "attackers": d["attackers"]} for d in some]
 
 
 def mean(values):
@@ -133,13 +141,12 @@ class Metrics:
                        "a_day": share(n, days(hours * (bars - i) / bars, hours * (bars - i - 1) / bars))} for i, n in enumerate(chart)],
             "gaps": [{"gap": gap, "fights": n, "lost": share(fell, n)} for gap, (n, fell) in sorted(by_gap.items())],
             "levels": sorted(collections.Counter(b["level"] for b in bots.values()).items()),
-            "classes": classes, "most": most}
+            "classes": classes, "most": most, "latest": listed(died[:-LATEST - 1:-1], bots)}
 
     def deaths(self, hours, group, faction, klass, by, value):
         """The deaths behind a row, latest first."""
         bots = self.bots(group, faction, klass)
         start = datetime.datetime.now() - datetime.timedelta(hours=hours)
         found = [d for d in deaths.read_deaths(set(bots))[0] if d["at"] >= start and BY[by](d) == value][::-1]
-        return {"found": len(found), "bot": bots[value]["id"] if by == "bot" and value in bots else None, "deaths": [
-            {"at": d["at"].strftime("%d %b %H:%M"), "bot": d["bot"], "id": bots[d["bot"]]["id"], "class": d["class"].capitalize(), "level": d["level"],
-             "zone": d["zone"], "cause": d["cause"], "doing": d["doing"], "attackers": d["attackers"]} for d in found[:SHOWN]]}
+        return {"found": len(found), "bot": bots[value]["id"] if by == "bot" and value in bots else None,
+                "deaths": listed(found[:SHOWN], bots)}

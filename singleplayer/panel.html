@@ -117,6 +117,7 @@ select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-
 @media (max-width: 1100px) { .charts { grid-template-columns: minmax(0, 1fr); } }
 .lists { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 14px; margin-top: 14px; align-items: start; }
 .lists .rows td { white-space: normal; }
+.latest { margin-bottom: 14px; } .latest h2, .latest .sub { margin: 0; }
 .plot { position: relative; height: 180px; margin-left: 34px; border-bottom: 1px solid var(--dim); }
 .plot .grid { position: absolute; left: 0; right: 0; border-top: 1px solid var(--line); }
 .plot .grid span { position: absolute; right: calc(100% + 7px); top: -9px; font-size: 12px; color: var(--dim); white-space: nowrap; }
@@ -908,7 +909,7 @@ auctionsAnew();
 
 // ---- metrics: the world bots, from their logs (panel_metrics.py), every minute ----
 
-const LISTS = { class: "Class", bot: "Most deaths", zone: "Where", cause: "Killed by", doing: "On the way to" };
+const LISTS = { class: "Class", bot: "Most deaths", zone: "Where", cause: "Killed by", doing: "On the way to", all: "All deaths" };
 for (const option of $("class").options) $("m-class").append(option.cloneNode(true));
 const metricFilters = { "m-hours": "24", "m-group": "", "m-faction": "", "m-class": "" };
 const metricQuery = () => `hours=${$("m-hours").value}&group=${$("m-group").value}&faction=${$("m-faction").value}&class=${$("m-class").value}`;
@@ -1000,8 +1001,16 @@ async function showMetrics() {
         const levels = new Map(m.levels), low = Math.min(...levels.keys()), high = Math.max(...levels.keys()), all = Array.from({ length: high - low + 1 }, (_, i) => low + i), gap = all.length > 12 ? 5 : 1;
         return chart("Bots by level", `On average level ${fixed(m.level)}`, all.map(l => ({ value: (levels.get(l) || 0) / m.bots * 100, label: gap === 1 || l % gap === 0 ? String(l) : "", tip: ["Level " + l, `${percent((levels.get(l) || 0) / m.bots)} of the bots`, count(levels.get(l) || 0, "bot")] })), n => n + "%");
       })()),
-    classTable(m.classes), el("div", { className: "lists" }, ...most)];
+    m.latest.length > 0 && el("div", { className: "sheet latest" }, el("h2", {}, "Latest deaths"),
+      m.died > 0 && el("p", { className: "sub" }, el("a", { href: deathsLink("all", "All deaths") }, `All ${m.died.toLocaleString("en")} in the last ${span}`)), deathTable(m.latest)),
+    classTable(m.classes), el("div", { className: "lists" }, ...most)].filter(Boolean);
   });
+}
+function deathTable(deaths, by) {
+  return el("table", { style: "margin-top:12px" }, el("thead", {}, el("tr", {}, ...["When", by !== "bot" && "Bot", by !== "zone" && "Where", "Killed by", "On the way to", "Attackers"].filter(Boolean)
+    .map(t => el("th", { className: ["Where", "Attackers", "On the way to"].includes(t) ? "medium" : "", style: t === "Attackers" ? "" : "text-align:left;padding-left:0" }, t)))),
+    el("tbody", {}, ...deaths.map(d => el("tr", {}, cell(d.at), by !== "bot" && el("td", {}, el("a", { href: "#metrics/character/" + d.id }, d.bot), el("span", { className: "sub" }, `  ${Math.floor(d.level)} ${d.class}`)),
+      by !== "zone" && cell(d.zone, "medium"), cell(d.cause), cell(d.doing, "medium"), cell(d.attackers, "num medium")))));
 }
 // The deaths behind a row, over the page.
 async function showDeaths(by, value, mine) {
@@ -1012,10 +1021,7 @@ async function showDeaths(by, value, mine) {
   $("sheet-body").replaceChildren(el("div", { className: "sheet" }, el("h2", {}, value || "Unknown"),
     el("p", { className: "sub" }, `${count(r.found, "death")} in the last ${spanned(+$("m-hours").value)}` + (r.found > r.deaths.length ? `; the last ${r.deaths.length} are shown` : ""),
       r.bot && ". ", r.bot && el("a", { href: "#metrics/character/" + r.bot }, "Open the character")),
-    r.found > 0 && el("table", { style: "margin-top:12px" }, el("thead", {}, el("tr", {}, ...["When", by !== "bot" && "Bot", by !== "zone" && "Where", "Killed by", "On the way to", "Attackers"].filter(Boolean)
-      .map(t => el("th", { className: ["Where", "Attackers", "On the way to"].includes(t) ? "medium" : "", style: t === "Attackers" ? "" : "text-align:left;padding-left:0" }, t)))),
-      el("tbody", {}, ...r.deaths.map(d => el("tr", {}, cell(d.at), by !== "bot" && el("td", {}, el("a", { href: "#metrics/character/" + d.id }, d.bot), el("span", { className: "sub" }, `  ${Math.floor(d.level)} ${d.class}`)),
-        by !== "zone" && cell(d.zone, "medium"), cell(d.cause), cell(d.doing, "medium"), cell(d.attackers, "num medium")))))));
+    r.found > 0 && deathTable(r.deaths, by)));
   $("sheet-scroll").scrollTop = 0;
 }
 
