@@ -136,6 +136,9 @@ void AuctionHouseBot::Initialize()
         // buy item value
         m_buyValue = GetMinMaxConfig("AuctionHouseBot.Buy.Value", 0, 200, 90);
 
+        // stacks of an overridden item in an auction house from which on no more are added
+        m_stockMax = GetMinMaxConfig("AuctionHouseBot.Stock.Max", 0, 10000, 0);
+
         // overridden items
         auto queryResult = CharacterDatabase.PQuery("SELECT item, value, add_chance, min_amount, max_amount FROM ahbot_items");
         if (queryResult)
@@ -214,10 +217,18 @@ void AuctionHouseBot::Update()
             }
         }
 
+        // what is on sale already, of any seller
+        std::unordered_map<uint32, uint32> stock;
+        if (m_stockMax > 0)
+            for (auto const& auction : auctionHouse->GetAuctions())
+                ++stock[auction.second->itemTemplate];
+
         // remove items we've overridden (AddChance > 0) and add using given AddChance and stack size
         for (auto& itemData : m_itemData)
         {
-            if (itemData.second.AddChance > 0) // replace normal loot sources with custom chance of adding item
+            if (itemData.second.AddChance > 0 && m_stockMax > 0 && stock[itemData.first] >= m_stockMax)
+                itemMap.erase(itemData.first); // enough on sale
+            else if (itemData.second.AddChance > 0) // replace normal loot sources with custom chance of adding item
                 itemMap[itemData.first] = urand(0, 99) < itemData.second.AddChance ? urand(itemData.second.MinAmount, itemData.second.MaxAmount) : 0;
         }
 

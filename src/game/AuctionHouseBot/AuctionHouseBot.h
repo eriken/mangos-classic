@@ -105,6 +105,7 @@ class AuctionHouseBot
         uint32 m_auctionTimeMin;
         uint32 m_auctionTimeMax;
         uint32 m_buyValue;
+        uint32 m_stockMax;
 
         std::vector<uint32> m_creatureLootNormalTemplates;
         std::vector<uint32> m_creatureLootRareTemplates;

@@ -175,7 +175,7 @@ at a chosen level, which still needs its spells and skills.
 
 Potions are the bots' own since 2026-12-22: no free ones under the item cheat, nor healthstones and runes. They come from
 the auction house, where the core's AuctionHouseBot (`BUILD_AHBOT`, `singleplayer/config/ahbot.conf`, table `ahbot_items`)
-sells healing and mana potions and nothing else, in nobody's name. A bot at an auction house fills up to four
+sells healing and mana potions and nothing else, in nobody's name. It adds none of a potion with 40 stacks on sale in that house (`AuctionHouseBot.Stock.Max`). A bot at an auction house fills up to four
 stacks of healing potions, and two of mana potions if it has mana (`ItemUsageValue::PotionsWanted`), with half of its spare money (beyond the first stack, what repairs, lessons and travel leave),
 and makes a trip for them only when it has no healing potions, up to 4,000 yards (`PotionTravelBudget`) and from level 10. `singleplayer/potions.py` sums up what they buy, drink and spend (`potions.csv`). Arrows and bullets are
 bought from vendors (hunters keep four stacks, rogues and warriors one); bandages are still free. Rogues and warriors

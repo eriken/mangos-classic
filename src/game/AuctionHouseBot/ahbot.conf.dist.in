@@ -196,3 +196,12 @@ AuctionHouseBot.Time.Max = 24
 # Value must be in range 0-200. Default value is 80.
 ###################################################################################################################
 AuctionHouseBot.Buy.Value = 80
+
+###################################################################################################################
+# Max stacks on sale of an item
+#
+# No more of an item in the table ahbot_items is added to an auction house that has this many auctions of it already,
+# of any seller. Checked at each visit.
+# Value must be in range 0-10000. Default value is 0 (no limit).
+###################################################################################################################
+AuctionHouseBot.Stock.Max = 0
