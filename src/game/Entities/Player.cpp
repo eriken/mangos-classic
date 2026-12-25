@@ -755,6 +755,12 @@ bool Player::Create(uint32 guidlow, const std::string& name, uint8 race, uint8 c
         return false;
     }
 
+#ifdef ENABLE_PLAYERBOTS
+    // The numbers of deleted characters are given out again after a restart, and what the bots module saved for them was still
+    // there: 56 bots had the strategies of characters of tests, of another class (2026-12-25).
+    CharacterDatabase.PExecute("DELETE FROM ai_playerbot_db_store WHERE guid = '%u'", guidlow);
+#endif
+
     // player store gender in single bit
     if (gender != uint8(GENDER_MALE) && gender != uint8(GENDER_FEMALE))
     {
