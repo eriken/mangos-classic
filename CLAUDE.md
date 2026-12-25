@@ -76,7 +76,12 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   `ai_playerbot_travelnode_path` (world database). `AiPlayerbot.RepathTravelNodes = 1` (our playerbots change) works them out again on the current
   meshes at that start and saves them, keeping nodes and links. It happens by itself: `db.sh` (which reloads the
   paths from playerbots' SQL) and `extract.sh`'s mmaps stage remove the marker `server/data/.travel-paths-current`,
-  and `server.sh start` without it switches the key on for that start (about 80 s longer) and writes the marker.
+  and `server.sh start` without it switches the key on for that start (minutes longer) and writes the marker.
+  That start also puts a travel node on every 200 yards of road, named `Road <map> <x> <y>` (`TravelNodeMap::addRoadNodes`, 2026-12-25). The
+  stored nodes stand in the middle of each named area, camps included, and every route went from one to the next: the way through the
+  Wetlands led into the camps of the Dragonmaw, spiders and gnolls. On 157 trips it was 29% to 48% on road, 10% shorter, and 35% fewer
+  hostile creatures stood within 20 yards. Test: `travel_wetlands_by_road`. The next start must find every link calculated, else it works on all again and drops half. To compare trips, `rndbot debug <bot> position path
+  <from>|<to> tofile` writes the points to `server/logs/paths.csv`.
   Ground within reach of guards and townsfolk hostile to one faction only has areas of its own (`HeldGround`, 14 to 17, set when
   a tile loads, 2026-12-23): a living bot of the other faction pays 10 for it and goes around, for all others it is ordinary
   ground or road. Tests: `movement_around_enemy_town`, `movement_through_own_town`.

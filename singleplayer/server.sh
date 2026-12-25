@@ -112,7 +112,7 @@ start() {
   done
   "$REPO/singleplayer/configure.sh" >/dev/null
   # The travel-node paths live in the world database and were worked out on some set of meshes:
-  # after a database reinstall or new meshes, this start works them out again (seconds) and saves them.
+  # after a database reinstall or new meshes, this start works them out again (minutes) and saves them.
   local marker="$SERVER/data/.travel-paths-current" repath=no
   if [[ ! -f "$marker" ]]; then
     repath=yes
@@ -125,7 +125,7 @@ start() {
   start_one realmd -c ../etc/realmd.conf
   wait_port realmd $LOGIN_PORT 30
   start_one mangosd -c ../etc/mangosd.conf -p ../etc/aiplayerbot.conf
-  wait_ready 300
+  if [[ "$repath" == yes ]]; then wait_ready 900; else wait_ready 300; fi
   if [[ "$repath" == yes ]]; then
     local line
     line="$(grep -a '>> Worked out .* travel node paths again' "$LOGS/mangosd-stdout.log" | tail -1)"
