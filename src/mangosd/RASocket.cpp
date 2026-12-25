@@ -193,9 +193,11 @@ bool RASocket::HandleInput()
                 if (m_input == "quit")
                     return false;
 
+                // The world thread answers later, when the client can have hung up: the command keeps its socket alive.
+                auto self(shared_from_this());
                 sWorld.QueueCliCommand(new CliCommandHolder(m_accountId, m_accountLevel, m_input.c_str(),
-                [this](const char* buffer) { this->Send(buffer); },
-                [this](bool) { this->Send("mangos>"); }));
+                [self](const char* buffer) { self->Send(buffer); },
+                [self](bool) { self->Send("mangos>"); }));
             }
             else
                 Send("mangos>");
@@ -215,7 +217,29 @@ bool RASocket::HandleInput()
 
 void RASocket::Send(const std::string& message)
 {
-    std::shared_ptr<std::string> textMessage = std::make_shared<std::string>(message);
+    // Called by the world thread for the output of commands. The socket belongs to the network thread, which can be closing it or
+    // still be writing the piece before.
     auto self(shared_from_this());
-    Write(textMessage->c_str(), textMessage->length(), [self, textMessage](const boost::system::error_code& /*error*/, std::size_t /*written*/) {});
+    boost::asio::post(GetAsioSocket().get_executor(), [self, message]()
+    {
+        self->m_output.push_back(message);
+        if (self->m_output.size() == 1)
+            self->WriteNext();
+    });
+}
+
+void RASocket::WriteNext()
+{
+    auto self(shared_from_this());
+    Write(m_output.front().c_str(), m_output.front().length(), [self](const boost::system::error_code& error, std::size_t /*written*/)
+    {
+        if (error)
+        {
+            self->m_output.clear(); // the client hung up
+            return;
+        }
+        self->m_output.pop_front();
+        if (!self->m_output.empty())
+            self->WriteNext();
+    });
 }

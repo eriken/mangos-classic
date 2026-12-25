@@ -27,6 +27,7 @@
 
 #include "Network/AsyncSocket.hpp"
 
+#include <deque>
 #include <functional>
 #include <vector>
 #include <string>
@@ -46,6 +47,7 @@ class RASocket : public MaNGOS::AsyncSocket<RASocket>
         bool m_restricted;
 
         std::string m_input;
+        std::deque<std::string> m_output;                   // only the network thread touches it
 
         AuthLevel m_authLevel;
         AccountTypes m_accountLevel;
@@ -54,6 +56,7 @@ class RASocket : public MaNGOS::AsyncSocket<RASocket>
         virtual bool ProcessIncomingData() override;
         bool HandleInput();
         void Send(const std::string& message);
+        void WriteNext();
 
     public:
         RASocket(boost::asio::io_context& context);
