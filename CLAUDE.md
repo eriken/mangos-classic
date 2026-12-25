@@ -148,7 +148,7 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   written in `AuctionEntry::SaveToDB` and `DeleteFromDB`), since 2026-12-24, 14 days back. Lists that load as they are scrolled: `endless()` in `panel.html`.
 - The Metrics page (`panel_metrics.py`) is about the world bots: deaths, repeats, fights lost alone, levels and potions, each
   beside the period before, by class, bot, zone, killer and errand. The latest ten deaths are on the page, whatever the period. The first 100 bots and the newer ones can be
-  told apart (by guid): new waves die a lot at level 1 and would hide a change among the others.
+  told apart (by guid), and so can the trial of dwarf shamans and undead paladins (by race and class): new waves die a lot at level 1 and would hide a change among the others.
   Its figures don't grow with the number of bots: rates are per bot a day, by the time each bot has been there; the rest are
   shares or averages. Keep it so for new ones.
 - Accounts: upstream's seeded local test accounts, password equal to the name: `ADMINISTRATOR` (GM
@@ -170,13 +170,21 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
 
 ## World bots
 
-The world holds 150 bots, 75 Alliance and 75 Horde, that started at level 1 (20 on 2026-12-19, 80 on
-2026-12-20, 50 on 2026-12-24 with a chosen role: 9 tanks, 12 healers, 29 for damage) and level by themselves: `DisableRandomLevels = 1` (nobody is handed a level, gear or a teleport) and
+The world holds 160 bots, 80 Alliance and 80 Horde, that started at level 1 (20 on 2026-12-19, 80 on
+2026-12-20, 50 on 2026-12-24 with a chosen role: 9 tanks, 12 healers, 29 for damage; 10 on 2026-12-25, below) and level by themselves: `DisableRandomLevels = 1` (nobody is handed a level, gear or a teleport) and
 `RandomBotAutoCreate = 0` (the server makes none). `DisableActivityPriorities = 1` keeps them all awake:
 by default at most 10% of the bots are while no player is online. `singleplayer/worldbots.sh --delete-all` deletes all
 world bots and makes a fresh set, `--add` makes only the ones missing from the list in the script. Test bots are separate and only live for
 their test. With random levels off `PlayerbotFactory::Randomize` does nothing except for a bot created
 at a chosen level, which still needs its spells and skills.
+
+Dwarf shamans and undead paladins exist on this realm since 2026-12-25, as a trial with five bots of each:
+`singleplayer/sql/world/dwarf_shamans_undead_paladins.sql` gives them their starting data and trainers of their own (creatures 190001 to
+190006: Anvilmar, Kharanos, Ironforge; Deathknell, Brill, Undercity). Class quests stay with the other side, so these trainers also teach
+the spells from them (rows with a `condition_id`, which bots check too), and `Player::GiveTotemsWithoutQuests` hands dwarves the four totems at
+levels 4, 10, 20 and 30. Undead paladins buy the skeletal horse. `rndbot create` makes them only when asked for by race and class. Not done: creating one in the client
+(`CharBaseInfo.dbc` lacks the pairs), the class sets' quests from level 50, and drops limited to one side (conditions 3 and 4). Tests:
+`dwarf_shaman_*`, `undead_paladin_*`, `human_paladin_wants_no_redemption_lesson`, `spawn_dwarf_shaman`, `spawn_undead_paladin`.
 
 Potions are the bots' own since 2026-12-22: no free ones under the item cheat, nor healthstones and runes. They come from
 the auction house, where the core's AuctionHouseBot (`BUILD_AHBOT`, `singleplayer/config/ahbot.conf`, table `ahbot_items`)

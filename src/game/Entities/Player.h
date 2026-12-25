@@ -1005,6 +1005,7 @@ class Player : public Unit
 
         void GiveXP(uint32 xp, Creature* victim, float groupRate = 1.f);
         void GiveLevel(uint32 level);
+        void GiveTotemsWithoutQuests();
 
         void InitStatsForLevel(bool reapplyMods = false);
 

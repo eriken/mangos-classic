@@ -13,6 +13,7 @@ import deaths
 LOGS = os.path.dirname(deaths.LOG)
 SPANS = {1: 12, 6: 12, 24: 24, 72: 24}  # hours looked back: how many bars its chart has
 FIRST_100 = (1476, 1575)  # guids of the bots of 2026-12-19 and 20; later ones came in waves
+TRIAL = {(3, 7), (5, 2)}  # race and class: dwarf shamans and undead paladins, since 2026-12-25
 FACTIONS = {"alliance": (1, 3, 4, 7), "horde": (2, 5, 6, 8)}
 AGAIN = datetime.timedelta(minutes=30)
 SHOWN = 200  # deaths in one list
@@ -58,8 +59,9 @@ class Metrics:
             " WHERE q.guid = c.guid AND q.rewarded = 1) AS quests FROM classiccharacters.characters c WHERE c.deleteDate IS NULL")
         world, out = deaths.world_bots(), {}
         for r in rows:
-            first = FIRST_100[0] <= int(r["guid"]) <= FIRST_100[1]
-            if (r["name"] in world and (group not in ("first", "later") or first == (group == "first"))
+            trial = (int(r["race"]), int(r["class"])) in TRIAL
+            of = "trial" if trial else "first" if FIRST_100[0] <= int(r["guid"]) <= FIRST_100[1] else "later"
+            if (r["name"] in world and (group not in ("first", "later", "trial") or group == of)
                     and (faction not in FACTIONS or int(r["race"]) in FACTIONS[faction]) and klass in ("", r["class"])):
                 out[r["name"]] = {"id": int(r["guid"]), "class": deaths.CLASSES[int(r["class"])].capitalize(), "level": int(r["level"]),
                                   "money": int(r["money"]), "quests": int(r["quests"]), "played": int(r["totaltime"]) / 3600}

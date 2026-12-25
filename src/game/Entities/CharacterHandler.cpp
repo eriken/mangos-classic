@@ -831,6 +831,7 @@ void WorldSession::HandlePlayerLogin(LoginQueryHolder* holder)
         group->SendUpdateTo(pCurrChar);
 
     pCurrChar->SendInitialPacketsAfterAddToMap(false);
+    pCurrChar->GiveTotemsWithoutQuests();
 
     static SqlStatementID updChars;
     static SqlStatementID updAccount;

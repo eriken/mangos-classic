@@ -2889,8 +2889,32 @@ void Player::GiveLevel(uint32 level)
     if (Pet* pet = GetPet())
         pet->SynchronizeLevelWithOwner();
 
+    GiveTotemsWithoutQuests();
+
     // resend quests status directly
     GetSession()->SetCurrentPlayerLevel(level);
+}
+
+// Shamans get their totems for class quests, which are only for orcs, tauren and trolls. Dwarves (singleplayer/sql/world/
+// dwarf_shamans_undead_paladins.sql) get each at its quest's level; one that didn't fit into the bags comes at the next level or login.
+void Player::GiveTotemsWithoutQuests()
+{
+    if (getClass() != CLASS_SHAMAN || GetTeam() != ALLIANCE)
+        return;
+
+    static const std::pair<uint32, uint32> totems[] = { {4, 5175}, {10, 5176}, {20, 5177}, {30, 5178} }; // level, earth, fire, water and air
+    for (auto const& [level, totem] : totems)
+    {
+        if (GetLevel() < level || HasItemCount(totem, 1, true))
+            continue;
+
+        ItemPosCountVec dest;
+        InventoryResult msg = CanStoreNewItem(NULL_BAG, NULL_SLOT, dest, totem, 1);
+        if (msg == EQUIP_ERR_OK)
+            SendNewItem(StoreNewItem(dest, totem, true), 1, true, false);
+        else
+            SendEquipError(msg, nullptr, nullptr, totem);
+    }
 }
 
 void Player::UpdateFreeTalentPoints(bool resetIfNeed)
