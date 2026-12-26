@@ -170,8 +170,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
 
 ## World bots
 
-The world holds 170 bots, 85 Alliance and 85 Horde, that started at level 1 (20 on 2026-12-19, 80 on
-2026-12-20, 50 on 2026-12-24 with a chosen role: 9 tanks, 12 healers, 29 for damage; 10 on 2026-12-25 and 10 on 2026-12-26, below) and level by themselves: `DisableRandomLevels = 1` (nobody is handed a level, gear or a teleport) and
+The world holds 200 bots, 100 Alliance and 100 Horde, that started at level 1 (20 on 2026-12-19, 80 on
+2026-12-20, 50 on 2026-12-24 with a chosen role: 9 tanks, 12 healers, 29 for damage; 10 on 2026-12-25 and 10 on 2026-12-26, below; 30 drawn at random on 2026-12-26) and level by themselves: `DisableRandomLevels = 1` (nobody is handed a level, gear or a teleport) and
 `RandomBotAutoCreate = 0` (the server makes none). `DisableActivityPriorities = 1` keeps them all awake:
 by default at most 10% of the bots are while no player is online. `singleplayer/worldbots.sh --delete-all` deletes all
 world bots and makes a fresh set, `--add` makes only the ones missing from the list in the script. Test bots are separate and only live for
