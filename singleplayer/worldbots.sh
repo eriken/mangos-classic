@@ -15,7 +15,7 @@ REPO="$(cd "$(dirname "$0")/.." && pwd)"
 SQL=("$(brew --prefix mysql@8.4)/bin/mysql" -umangos -N classiccharacters)
 export MYSQL_PWD=mangos
 
-# race:class:number[:role], 80 Alliance and 80 Horde: every race and class. The role decides the talents at level 10.
+# race:class:number[:role], 85 Alliance and 85 Horde: every race and class. The role decides the talents at level 10.
 # The first 100 (2026-12-19 and 20) chose their own; 6 or 7 of each class on each side.
 BOTS=(
   human:warrior:2 human:paladin:3 human:rogue:1 human:priest:3 human:mage:3 human:warlock:3
@@ -40,6 +40,9 @@ BOTS=(
   undead:mage:1:dps troll:mage:2:dps orc:warlock:2:dps undead:warlock:1:dps
 
   # The trial of 2026-12-25: classes of the other side (sql/world/dwarf_shamans_undead_paladins.sql).
+  dwarf:shaman:2:healer dwarf:shaman:3:dps
+  undead:paladin:2:healer undead:paladin:3:dps
+  # As many again (2026-12-26).
   dwarf:shaman:2:healer dwarf:shaman:3:dps
   undead:paladin:2:healer undead:paladin:3:dps
 )
