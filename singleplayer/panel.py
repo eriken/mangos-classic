@@ -36,6 +36,8 @@ from panel_metrics import BY, SPANS, Metrics  # noqa: E402
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.environ.get("WOW_CLASSIC_ROOT") or os.path.dirname(os.path.dirname(HERE))
 SERVER = os.path.join(ROOT, "server")
+# When the first world bots began; the page shows the age of the world. For a fresh set (worldbots.sh --delete-all) set it anew.
+WORLD_BEGAN = time.mktime(time.strptime("2026-12-19 13:41", "%Y-%m-%d %H:%M"))
 LOG = os.path.join(SERVER, "logs", "mangosd-stdout.log")
 CATALOG = os.path.join(SERVER, "logs", "bottest", "tests.txt")
 BENILLA = os.path.join(ROOT, "benilla", "target", "release", "benilla")
@@ -229,7 +231,7 @@ class Panel:
             status = "running" if self.log.ready else "starting"
         else:
             status = "stopped"
-        out = {"server": {"status": status, "mangosd": mangosd, "realmd": realmd, "uptime": None}, "job": job,
+        out = {"server": {"status": status, "mangosd": mangosd, "realmd": realmd, "uptime": None, "world": WORLD_BEGAN}, "job": job,
                "waiting": [], "problem": None, "attempts": []}
         if mangosd:
             out["server"]["uptime"] = run(["ps", "-o", "etime=", "-p", str(mangosd)], 5)[1]

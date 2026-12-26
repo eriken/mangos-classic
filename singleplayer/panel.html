@@ -504,7 +504,9 @@ function show() {
   const s = state.server, up = s.status === "running", busy = state.job?.running;
   const label = { running: "Server running", starting: "Server starting…", stopping: "Server stopping…", restarting: "Server restarting…", stopped: "Server stopped" }[s.status];
   const status = $("status"), uptime = up && s.uptime ? el("span", { className: "dim", style: "font-weight:400;font-size:15px" }, "  up ", el("span", { id: "uptime" })) : "";
-  status.replaceChildren(label, uptime);
+  const world = el("span", { className: "dim", style: "font-weight:400;font-size:15px", title: `Since the first bots began, ${new Date(s.world * 1000).toLocaleString("en-GB", { dateStyle: "long", timeStyle: "short" })}` },
+    (uptime ? ", " : "  ") + "world running for " + played(Date.now() / 1000 - s.world));
+  status.replaceChildren(label, uptime, world);
   if (uptime) {
     // ps gives [[days-]hours:]minutes:seconds. Keep the known start while it agrees, so the counter never jumps back.
     const seconds = s.uptime.trim().split(/[-:]/).reverse().reduce((sum, n, i) => sum + n * [1, 60, 3600, 86400][i], 0);
