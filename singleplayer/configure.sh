@@ -47,6 +47,8 @@ apply() {
       print
     }
     END {
+      # A spec may have a talent build for any level: the .dist file has only some.
+      for (k in over) if (k ~ /^AiPlayerbot\.PremadeSpecLink\.[0-9]+\.[0-9]+\.[0-9]+$/) optional[k] = 1
       for (k in over) if (!(k in used) && k in optional) { print k " = " over[k]; used[k] = 1 }
       for (k in over) if (!(k in used)) {
         printf "configure.sh: %s sets %s, which %s does not have\n", from[k], k, ARGV[ARGC - 1] > "/dev/stderr"; bad = 1
