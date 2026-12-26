@@ -93,6 +93,12 @@ export async function backdropOf(name) {
   [[0, 0], [256, 0], [0, 256], [256, 256]].forEach(([x, y], i) => lay(whole, parts[i], x, y));
   return canvasOf(whole);
 }
+/** A talent tree's background, put together the same way. */
+export async function treeBackdropOf(name) {
+  const parts = await Promise.all(["TopLeft", "TopRight", "BottomLeft", "BottomRight"].map(p => picture(`Interface\\TalentFrame\\${name}-${p}.blp`))), whole = new ImageData(300, 331);
+  [[0, 0], [256, 0], [0, 256], [256, 256]].forEach(([x, y], i) => lay(whole, parts[i], x, y));
+  return canvasOf(whole);
+}
 /** The body's skin with the face, hair, underwear and clothes painted on it. */
 async function painted(base, layers) {
   const [skin, ...over] = await Promise.all([picture(base), ...layers.map(l => picture(l.file).catch(() => null))]);

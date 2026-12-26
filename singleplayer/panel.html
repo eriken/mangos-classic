@@ -143,7 +143,6 @@ select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-
 .sheet td.num { text-align: right; padding-right: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .sheet a { color: var(--accent); text-decoration: none; }
 .sheet a:hover { text-decoration: underline; }
-.columns { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 0 32px; }
 .effect { color: var(--good); }
 .poor { color: var(--dim); } .common { color: var(--text); }
 .uncommon { color: light-dark(#1b7a12, #4fd83f); } .rare { color: light-dark(#0059b8, #5aa7ff); }
@@ -183,7 +182,40 @@ select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-
 }
 @container (max-width: 520px) { .slots.hands .label { display: none; } }
 .pack { display: flex; flex-wrap: wrap; gap: 5px; }
-.sheet td .up { color: var(--good); font-size: 13px; }
+/* Below the plate: the main figures in a strip, then panels of short lists. */
+.strip { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); margin: 14px 0 6px; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.strip > div { padding: 9px 16px 10px; box-shadow: -1px 0 var(--line), 0 -1px var(--line); }
+.strip > div > span:first-child { display: block; font-size: 13px; color: var(--dim); } .strip b { font-size: 17px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.coin::after { content: ""; display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin: 0 7px 0 3px; background: var(--metal); box-shadow: inset 0 0 0 1px #0003; }
+.g { --metal: #e3b23c; } .s { --metal: #a9b1b8; } .c { --metal: #b87345; }
+.panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; align-items: start; }
+.panels > div { display: grid; gap: 12px; }
+.panel { background: var(--bg); border-radius: 8px; padding: 12px 16px; min-width: 0; }
+.panel h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
+.sheet .figures td { border: 0; padding: 4px 0; vertical-align: middle; white-space: normal; }
+.sheet .figures td + td { padding-left: 12px; }
+.sheet .figures .num { font-weight: 600; white-space: nowrap; } .figures .num small { font-size: 13px; font-weight: 400; color: var(--dim); }
+.sheet .figures .up + .num { width: 1%; min-width: 4ch; }
+.sheet .figures .up { font-weight: 400; color: var(--good); }
+.sheet .figures .bar { width: 26%; } .sheet .figures .bar + .num { width: 28%; }
+.meter { display: block; height: 6px; border-radius: 3px; background: var(--line); overflow: hidden; } .strip .meter { margin-top: 6px; }
+.meter i { display: block; height: 100%; border-radius: 3px; background: var(--tone, var(--accent)); }
+.standing { display: block; font-size: 13px; color: var(--dim); }
+/* The talent trees, on the client's own pictures: four columns and seven rows, 62 by 54 pixels each. */
+.trees { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; }
+.tree { color-scheme: dark; color: var(--text); background: #12110f; border-radius: 8px; overflow: hidden; }
+.tree h4 { display: flex; justify-content: space-between; margin: 0; padding: 9px 16px; font-size: 14px; font-weight: 600; } .tree h4 span { font-variant-numeric: tabular-nums; }
+.tree.none h4 { color: var(--dim); font-weight: 400; }
+.tree .ground { position: relative; padding: 16px 0 20px; }
+.tree .ground > canvas { position: absolute; inset: 0; width: 100%; height: 100%; opacity: .55; }
+.tree.none .ground > canvas { opacity: .22; }
+.tree .places { position: relative; width: 224px; height: 362px; margin: 0 auto; }
+.tree svg { position: absolute; inset: 0; width: 100%; height: 100%; fill: none; stroke: #6d6a63; stroke-width: 3; } .tree svg .on { stroke: #ffd100; }
+.talent { position: absolute; color: #55524b; border-radius: 6px; }
+.talent .icon canvas { filter: grayscale(1) brightness(.5); }
+.talent.some { color: #4fd83f; } .talent.full { color: #ffd100; }
+.talent.some .icon canvas, .talent.full .icon canvas { filter: none; }
+.talent > b { position: absolute; right: -7px; bottom: -7px; padding: 0 4px; border-radius: 4px; background: #0b0a09; font: 600 12px/16px system-ui, sans-serif; font-variant-numeric: tabular-nums; }
 #tip { position: fixed; inset: auto; margin: 0; width: max-content; max-width: 320px; pointer-events: none; color-scheme: dark; color: var(--text); background: #14171cf5; border: 1px solid #555b66;
   border-radius: 6px; padding: 10px 12px; font-size: 13px; line-height: 1.4; box-shadow: 0 6px 24px rgb(0 0 0 / .4); }
 #tip b { font-size: 15px; } #tip p { margin: 2px 0; }
@@ -607,24 +639,31 @@ function picture(node, name) {
 }
 const icon = (i, size = "") => picture(el("span", { className: `icon ${size} ${i.quality}` }, i.count > 1 && el("span", { className: "n" }, String(i.count))), `Interface\\Icons\\${i.icon || "INV_Misc_QuestionMark"}.blp`);
 
-// An item's details beside the pointer, with what this one has of its own: suffix and enchantment.
-const details = new Map();
+// Something about a node beside the pointer: lines() gives it, or a promise of it.
 let tipped = null;
-function tip(node, i) {
-  const show = async () => {
+function hint(node, lines) {
+  node.onmouseenter = node.onfocus = async () => {
     tipped = node;
-    if (!details.has(i.id)) details.set(i.id, api("/api/items/" + i.id));
-    const d = await details.get(i.id).catch(() => { details.delete(i.id); return null; });
-    if (!d || tipped !== node || !node.isConnected) return;
-    const own = i.bonuses?.length ? d.effects.filter(e => !e.startsWith("Gets a random suffix")) : d.effects;
-    $("tip").replaceChildren(el("b", { className: i.quality }, i.name), el("p", { className: "dim" }, "Item level " + d.level), ...d.lines.map(l => el("p", {}, l)),
-      ...[...(i.bonuses || []), i.enchant && "Enchanted: " + i.enchant, ...own].filter(Boolean).map(e => el("p", { className: "effect" }, e)),
-      d.quote && el("p", { className: "dim" }, `“${d.quote}”`), d.price && el("p", { className: "dim" }, "Sells for " + money(d.price)));
+    const all = await lines();
+    if (!all || tipped !== node || !node.isConnected) return;
+    $("tip").replaceChildren(...all.filter(Boolean));
     place(node);
   };
-  node.onmouseenter = node.onfocus = show;
   node.onmouseleave = node.onblur = hideTip;
   return node;
+}
+// An item's details, with what this one has of its own: suffix and enchantment.
+const details = new Map();
+function tip(node, i) {
+  return hint(node, async () => {
+    if (!details.has(i.id)) details.set(i.id, api("/api/items/" + i.id));
+    const d = await details.get(i.id).catch(() => { details.delete(i.id); return null; });
+    if (!d) return null;
+    const own = i.bonuses?.length ? d.effects.filter(e => !e.startsWith("Gets a random suffix")) : d.effects;
+    return [el("b", { className: i.quality }, i.name), el("p", { className: "dim" }, "Item level " + d.level), ...d.lines.map(l => el("p", {}, l)),
+      ...[...(i.bonuses || []), i.enchant && "Enchanted: " + i.enchant, ...own].filter(Boolean).map(e => el("p", { className: "effect" }, e)),
+      d.quote && el("p", { className: "dim" }, `“${d.quote}”`), d.price && el("p", { className: "dim" }, "Sells for " + money(d.price))];
+  });
 }
 function place(node) {
   $("tip").showPopover();
@@ -670,33 +709,90 @@ function plate(c) {
   return node;
 }
 
+const coins = c => c ? [[Math.floor(c / 10000), "g", "gold"], [Math.floor(c / 100) % 100, "s", "silver"], [c % 100, "c", "copper"]].filter(([n]) => n)
+  .map(([n, u, name]) => el("span", { className: "coin " + u, title: name }, n.toLocaleString("en"))) : ["None"];
+// How far something is, from 0 to 1. What it shows is always written beside it as well.
+function meter(part, tone) {
+  const bar = el("i"), node = el("span", { className: "meter", ariaHidden: "true" }, bar);
+  bar.style.width = Math.min(1, Math.max(0, part)) * 100 + "%";
+  if (tone) node.style.setProperty("--tone", tone);
+  return node;
+}
+const panel = (title, rows) => el("section", { className: "panel" }, title && el("h4", {}, title), el("table", { className: "figures" }, ...rows.map(cells => el("tr", {}, ...cells))));
+
+// ---- talents ----
+
+const SVG = "http://www.w3.org/2000/svg", LEFT = 62, DOWN = 54, SIZE = 38;  // from one talent to the next, and how big each is
+// The way from a talent to one that needs it: along the row, then down, with a head that points at it.
+function arrow(from, to) {
+  const x = to.column * LEFT + SIZE / 2, y = to.row * DOWN + SIZE / 2, x0 = from.column * LEFT + SIZE / 2, y0 = from.row * DOWN + SIZE / 2, edge = SIZE / 2 + 3;
+  const path = document.createElementNS(SVG, "path"), side = Math.sign(x - x0);
+  path.setAttribute("d", from.row === to.row ? `M${x0 + side * edge} ${y} H${x - side * edge} m${-side * 5} -5 l${side * 5} 5 l${-side * 5} 5`
+    : `M${x0 + side * edge} ${side ? y0 : y0 + edge} H${x} V${y - edge} m-5 -5 l5 5 l5 -5`);
+  if (to.rank) path.setAttribute("class", "on");
+  return path;
+}
+function talentTree(tree) {
+  const lines = document.createElementNS(SVG, "svg"), places = el("div", { className: "places" }, lines), ground = el("div", { className: "ground" }, places);
+  lines.setAttribute("viewBox", "0 0 224 362");
+  lines.setAttribute("aria-hidden", "true");
+  art.then(a => a.treeBackdropOf(tree.picture)).then(c => ground.prepend(c), () => {});
+  for (const t of tree.talents) {
+    const before = tree.talents[t.after];
+    if (before) lines.append(arrow(before, t));
+    const node = el("div", { className: "talent" + (t.rank === t.of ? " full" : t.rank ? " some" : ""), tabIndex: 0, role: "img", ariaLabel: `${t.name}, ${t.rank} of ${t.of} points` },
+      icon({ icon: t.icon, quality: "" }, "small"), t.rank > 0 && el("b", {}, `${t.rank}/${t.of}`));
+    node.style.left = t.column * LEFT + "px";
+    node.style.top = t.row * DOWN + "px";
+    places.append(hint(node, () => [el("b", {}, t.name), el("p", { className: "dim" }, `${t.rank} of ${count(t.of, "point")}`),
+      !t.rank && before && before.rank < before.of && el("p", { className: "bad" }, `Needs ${count(before.of, "point")} in ${before.name}`),
+      !t.rank && tree.points < t.row * 5 && el("p", { className: "bad" }, `Needs ${t.row * 5} points in ${tree.name}`),
+      el("p", {}, t.text), t.next && el("p", { className: "dim", style: "margin-top:8px" }, "Next point"), t.next && el("p", {}, t.next)]));
+  }
+  return el("section", { className: "tree" + (tree.points ? "" : " none") }, el("h4", {}, tree.name, el("span", {}, String(tree.points))), ground);
+}
+function talentSection(c) {
+  const spent = c.talents.reduce((n, t) => n + t.points, 0), left = Math.max(0, c.level - 9) - spent;
+  return [el("h3", {}, "Talents"), el("p", { className: "sub", style: "margin-bottom:10px" }, c.level < 10 ? "The first talent point comes at level 10."
+    : `${count(spent, "point")} spent` + (left > 0 ? `, ${left} still to spend` : "")), el("div", { className: "trees" }, ...c.talents.map(talentTree))];
+}
+
+const STANDING = { Exalted: "good", Revered: "good", Honored: "good", Friendly: "good", Neutral: "warn", Unfriendly: "bad", Hostile: "bad", Hated: "bad" };
 function characterSheet(c) {
   const spec = talentsOf(c);
   const test = state?.attempts.find(a => a.state === "running" && a.party.some(p => p.name === c.name));
   const counted = c.worn.filter(i => i.place !== 3 && i.place !== 18);  // a shirt and a tabard have no say in it
+  const figure = (name, ...value) => el("div", {}, el("span", {}, name), ...value);
   const sheet = el("div", { className: "sheet" }, el("div", { className: "who" },
     el("div", {}, el("h2", {}, c.name), c.guild && el("p", { className: "sub" }, `<${c.guild}>`),
       el("p", {}, `Level ${c.level} ${c.race} ${c.class}` + (spec ? `, ${spec.name} (${spec.points})` : "")),
       test && el("p", { className: "sub" }, "In a test: ", el("a", { href: "#tests" }, test.test), `, led by ${test.leader}`)),
-    el("div", {}, counted.length > 0 && el("p", {}, `Average item level ${Math.round(counted.reduce((n, i) => n + i.level, 0) / counted.length)}`),
-      el("p", { className: "sub" }, [c.bot ? "Bot" : "Player", c.online ? "online" : "offline", c.place].filter(Boolean).join(", "),
-        c.online && state?.server.status === "running" && el("button", { style: "margin-left:8px", title: "Spectate this character in benilla", onclick: () => watch(c.name) }, "Watch")),
-      el("p", { className: "sub" }, `${money(c.money)}, played ${played(c.played)}`))), plate(c));
-  if (c.online) sheet.append(el("p", { className: "sub", style: "margin-top:8px" }, "The server saves online characters every half minute."));
-  const stats = el("div", { className: "columns" });
-  for (const k of c.stats) stats.append(el("div", {}, el("h3", {}, k.kind), table(k.stats.map(s => [el("td", {}, s.name),
-    el("td", { className: "num" }, s.gear > 0 && el("span", { className: "up" }, `+${s.gear} gear  `), s.value.toLocaleString("en"))]))));
-  sheet.append(stats, el("p", { className: "sub" }, "Attributes and armor are by level and gear, without talents and buffs."));
+    el("div", {}, el("p", {}, el("span", { className: "dot" + (c.online ? " running" : "") }), `${c.bot ? "Bot" : "Player"}, ${c.online ? "online" : "offline"}`,
+        c.online && state?.server.status === "running" && el("button", { style: "margin-left:10px", title: "Spectate this character in benilla", onclick: () => watch(c.name) }, "Watch")),
+      c.place && el("p", { className: "sub" }, c.place))), plate(c),
+    el("div", { className: "strip" }, c.level < 60 && figure(`To level ${c.level + 1}`, el("b", {}, Math.floor(c.xp * 100) + "%"), meter(c.xp)),
+      figure("Average item level", el("b", {}, counted.length ? String(Math.round(counted.reduce((n, i) => n + i.level, 0) / counted.length)) : "–")),
+      figure("Money", el("b", {}, ...coins(c.money))), figure("Played", el("b", {}, played(c.played)))));
+
+  sheet.append(el("h3", {}, "Stats"), el("div", { className: "panels" }, ...c.stats.map(k => panel(k.kind, k.stats.map(s => [el("td", {}, s.name),
+    k.kind === "Attributes" && el("td", { className: "num up", title: "From gear" }, s.gear > 0 && "+" + s.gear), el("td", { className: "num" }, s.value.toLocaleString("en"))])))),
+    el("p", { className: "sub", style: "margin-top:8px" }, "By level and gear, without talents and buffs. Green is the part from gear." + (c.online ? " The server saves online characters every half minute." : "")));
+  sheet.append(...talentSection(c));
+
   for (const [title, items] of [["Bags", c.bags], ["Bank", c.bank]])
     if (items.length) sheet.append(el("h3", {}, title), el("div", { className: "pack" }, ...items.map(i => {
       const a = tip(el("div", { tabIndex: 0, role: "img" }, icon(i, "small")), i);
       a.setAttribute("aria-label", i.name + (i.count > 1 ? ` × ${i.count}` : ""));
       return a;
     })));
-  const columns = el("div", { className: "columns" });
-  for (const k of c.skills) columns.append(el("div", {}, el("h3", {}, k.kind), table(k.skills.map(s => [el("td", {}, s.name), el("td", { className: "num" }, String(s.value))]))));
-  if (c.reputation.length) columns.append(el("div", {}, el("h3", {}, "Reputation"), table(c.reputation.map(f => [el("td", {}, f.name), el("td", { className: "num" }, `${f.standing}${f.points ? " +" + f.points.toLocaleString("en") : ""}`)]))));
-  sheet.append(columns);
+
+  // Weapon skills are a long list: a column of their own beside the shorter ones.
+  const skills = k => panel(k.kind, k.skills.map(s => [el("td", {}, s.name), el("td", { className: "bar" }, meter(s.value / s.max)), el("td", { className: "num" }, String(s.value), el("small", {}, " / " + s.max))]));
+  const long = c.skills.filter(k => k.kind === "Weapon skills"), short = c.skills.filter(k => k.kind !== "Weapon skills");
+  if (c.skills.length || c.reputation.length) sheet.append(el("h3", {}, "Skills and reputation"), el("div", { className: "panels" },
+    ...[short, long].filter(kinds => kinds.length).map(kinds => el("div", {}, ...kinds.map(skills))),
+    c.reputation.length > 0 && panel("Reputation", c.reputation.map(f => [el("td", {}, f.name, el("span", { className: "standing" }, f.standing)),
+      el("td", { className: "bar" }, meter(f.points / f.of, `var(--${STANDING[f.standing]})`)), el("td", { className: "num" }, f.points.toLocaleString("en"), el("small", {}, " / " + f.of.toLocaleString("en")))]))));
   return sheet;
 }
 

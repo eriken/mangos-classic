@@ -36,7 +36,7 @@ STANDINGS = [(42000, "Exalted"), (21000, "Revered"), (9000, "Honored"), (3000, "
 SKILL_KINDS = {11: "Professions", 9: "Secondary skills", 6: "Weapon skills"}  # by SkillLine's category
 # Where Spell.dbc keeps the values that descriptions refer to; the first of three where each effect has one.
 FIELD = {"chance": 25, "charges": 26, "duration": 30, "stack": 39, "dice": 64, "base_dice": 67, "points": 76,
-         "radius": 88, "period": 94, "chain": 100, "misc": 106, "max_level": 159, "targets": 163}
+         "radius": 88, "period": 94, "chain": 100, "misc": 106, "per_combo": 112, "max_level": 159, "targets": 163}
 ESCAPES = {"\\n": "\n", "\\t": "\t", "\\\\": "\\", "\\0": ""}
 
 
@@ -56,6 +56,7 @@ class Data:
         self.dbc = dbc
         self.lock = threading.Lock()
         self.tables = {}
+        self.first = None
         self.client = Client()
         self.looks = Looks(self, self.client)
         prefix = subprocess.run(["brew", "--prefix", "mysql@8.4"], capture_output=True, text=True).stdout.strip()
@@ -169,9 +170,10 @@ class Data:
     def character(self, key):
         """One character, by its number or its exact name."""
         rows = self.query(
-            "SELECT c.*, a.username LIKE 'RNDBOT%%' AS bot, g.name AS guild,"
+            "SELECT c.*, a.username LIKE 'RNDBOT%%' AS bot, x.xp_for_next_level AS needed, g.name AS guild,"
             " g.EmblemStyle, g.EmblemColor, g.BorderStyle, g.BorderColor, g.BackgroundColor FROM classiccharacters.characters c"
             " LEFT JOIN classicrealmd.account a ON a.id = c.account"
+            " LEFT JOIN classicmangos.player_xp_for_level x ON x.lvl = c.level"
             " LEFT JOIN classiccharacters.guild_member m ON m.guid = c.guid"
             " LEFT JOIN classiccharacters.guild g ON g.guildid = m.guildid WHERE c.deleteDate IS NULL AND %s"
             % ("c.guid = " + key if key.isdigit() else "c.name = " + text(key)))
@@ -180,8 +182,10 @@ class Data:
         r = rows[0]
         guid = int(r["guid"])
         out = self.person(r)
+        needed = int(r["needed"]) if r["needed"].isdigit() else 0
         out.update(money=int(r["money"]), played=int(r["totaltime"]), guild="" if r["guild"] == "NULL" else r["guild"],
-                   talents=self.talents(self.spells(guid), int(r["class"])), skills=self.skills(guid),
+                   xp=int(r["xp"]) / needed if needed else 0,
+                   talents=self.trees(self.spells(guid), int(r["class"])), skills=self.skills(guid),
                    reputation=self.reputation(guid, int(r["race"]), int(r["class"])), **self.belongings(guid))
         wearing = [i for i in out["worn"] if i["display"]]
         out["look"] = self.looks.look(r, {i["place"]: (i["display"], i["type"]) for i in wearing})
@@ -296,8 +300,16 @@ class Data:
         return {int(r["spell"]) for r in self.query(
             "SELECT spell FROM classiccharacters.character_spell WHERE disabled = 0 AND guid = %d" % guid)}
 
+    def with_first(self, known):
+        """The spells known, with the first rank of each. A trainer's higher rank of a talent's spell takes the place of
+        the talent's own: a hunter with Aimed Shot (Rank 2) no longer has the first."""
+        if self.first is None:
+            self.first = {int(r["spell_id"]): int(r["first_spell"]) for r in self.query("SELECT spell_id, first_spell FROM classicmangos.spell_chain")}
+        return known | {self.first[s] for s in known if s in self.first}
+
     def talents(self, known, klass):
         """The points in each talent tree of a class, by the spells known."""
+        known = self.with_first(known)
         tabs, string = self.table("TalentTab")
         mine = sorted((t for t in tabs.values() if t[12] == 1 << (klass - 1)), key=lambda t: t[13])
         points = {t[0]: 0 for t in mine}
@@ -305,6 +317,28 @@ class Data:
             if talent[1] in points:
                 points[talent[1]] += max((rank for rank, s in enumerate(talent[4:9], 1) if s and s in known), default=0)
         return [{"name": string(t[1]), "points": points[t[0]]} for t in mine]
+
+    def trees(self, known, klass):
+        """Like talents(), with every talent of each tree: where it is, what it does and how many points it has."""
+        known = self.with_first(known)
+        tabs, string = self.table("TalentTab")
+        spells, words = self.table("Spell")
+        out = []
+        for tab in sorted((t for t in tabs.values() if t[12] == 1 << (klass - 1)), key=lambda t: t[13]):
+            mine = sorted((t for t in self.table("Talent")[0].values() if t[1] == tab[0]), key=lambda t: t[2:4])
+            index = {t[0]: i for i, t in enumerate(mine)}
+            talents = []
+            for t in mine:
+                ranks = [s for s in t[4:9] if s in spells]
+                if not ranks:
+                    continue
+                rank = max((n for n, s in enumerate(ranks, 1) if s in known), default=0)
+                talents.append({"row": t[2], "column": t[3], "name": words(spells[ranks[0]][120]), "rank": rank, "of": len(ranks),
+                                "icon": self.name("SpellIcon", spells[ranks[0]][117], 1).split("\\")[-1],
+                                "text": self.spell(ranks[max(rank, 1) - 1]), "next": self.spell(ranks[rank]) if 0 < rank < len(ranks) else "",
+                                "after": index.get(t[13]) if t[13] else None})  # the talent that has to be full first
+            out.append({"name": string(tab[1]), "points": sum(t["rank"] for t in talents), "picture": string(tab[14]), "talents": talents})
+        return out
 
     def skills(self, guid):
         lines, string = self.table("SkillLine")
@@ -330,8 +364,10 @@ class Data:
                 if (races or classes) and (not races or races >> (race - 1) & 1) and (not classes or classes >> (klass - 1) & 1):
                     total += f[10 + i]
                     break
-            low, standing = next((s for s in STANDINGS if total >= s[0]), STANDINGS[-1])
-            out.append({"name": string(f[19]), "standing": standing, "points": total - low, "total": total})
+            at = next((i for i, s in enumerate(STANDINGS) if total >= s[0]), len(STANDINGS) - 1)
+            low, standing = STANDINGS[at]
+            out.append({"name": string(f[19]), "standing": standing, "points": total - low, "total": total,
+                        "of": STANDINGS[at - 1][0] - low if at else 1000})  # points from this standing to the next
         return sorted(out, key=lambda f: (-f["total"], f["name"]))
 
     # ---- items ----
@@ -465,6 +501,9 @@ class Data:
                   "q": s[FIELD["misc"] + effect], "x": s[FIELD["chain"] + effect], "i": s[FIELD["targets"]], "v": s[FIELD["max_level"]]}
         if letter in simple:
             return simple[letter], simple[letter]
+        if letter == "b":  # for each combo point
+            points = struct.unpack("<f", struct.pack("<i", s[FIELD["per_combo"] + effect]))[0]
+            return points, points
         if letter == "a" and s[FIELD["radius"] + effect]:
             radius = real("SpellRadius", s[FIELD["radius"] + effect])
             return radius, radius
