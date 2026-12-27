@@ -250,10 +250,21 @@ end
 -- The icons of a unit: buffs first, debuffs in rows of their own below, in a red border, both with stacks and time left
 local ICON, ROW, MOST = 22, 8, 16
 
+-- Name and text of the aura under the mouse, as the client shows them for its own
+local function ShowAura(icon)
+    GameTooltip:SetOwner(icon, "ANCHOR_BOTTOMRIGHT")
+    if icon.debuff then GameTooltip:SetUnitDebuff(icon.unit, icon.index) else GameTooltip:SetUnitBuff(icon.unit, icon.index) end
+    GameTooltip:Show()
+end
+
+local function HideAura(icon)
+    if GameTooltip:IsOwned(icon) then GameTooltip:Hide() end
+end
+
 local function AuraIcon(strip, index)
     if strip.icons[index] then return strip.icons[index] end
 
-    local icon = CreateFrame("Frame", nil, strip)
+    local icon = CreateFrame("Frame", strip.name .. index, strip)
     icon:SetWidth(ICON)
     icon:SetHeight(ICON)
     icon.border = icon:CreateTexture(nil, "BACKGROUND")
@@ -265,15 +276,20 @@ local function AuraIcon(strip, index)
     icon.count:SetPoint("BOTTOMRIGHT", icon, "BOTTOMRIGHT", 1, 0)
     icon.time = Text(icon, 9, "CENTER")
     icon.time:SetPoint("TOP", icon, "BOTTOM", 0, -2)
+    icon:EnableMouse(true)
+    icon:SetScript("OnEnter", function() ShowAura(this) end)
+    icon:SetScript("OnLeave", function() HideAura(this) end)
+    icon:SetScript("OnHide", function() HideAura(this) end)
     strip.icons[index] = icon
     return icon
 end
 
-local function AuraStrip()
+local function AuraStrip(name)
     local strip = CreateFrame("Frame", nil, UIParent)
     strip:SetWidth(ROW * (ICON + 6))
     strip:SetHeight(1)
     strip.icons = {}
+    strip.name = name
     return strip
 end
 
@@ -302,7 +318,11 @@ local function FillAuras(strip, unit, known)
             icon.count:SetText(stacks and stacks > 1 and stacks or "")
             local left = ends and ends[i] > 0 and ends[i] - GetTime()
             icon.time:SetText(left and left > 0 and TimeLeft(left) or "")
+            -- the next aura moves up when one ends, under a mouse that stays where it is
+            local other = icon.unit ~= unit or icon.index ~= i or icon.debuff ~= (half == 2) or icon.shown ~= texture
+            icon.unit, icon.index, icon.debuff, icon.shown = unit, i, half == 2, texture
             icon:Show()
+            if other and GameTooltip:IsOwned(icon) then ShowAura(icon) end
         end
         top = top + math.ceil(count / ROW) * (ICON + 16)
     end
@@ -376,13 +396,13 @@ enemy.health.text:SetPoint("CENTER", enemy.health, "CENTER", 0, 0)
 enemy.target = Text(enemy, 10, "CENTER")
 enemy.target:SetPoint("BOTTOM", enemy, "BOTTOM", 0, 7)
 enemy:Hide()
-enemy.auras = AuraStrip()
+enemy.auras = AuraStrip("SpectatorTargetAura")
 enemy.auras:SetPoint("TOP", enemy, "BOTTOM", 0, -28)       -- with room for the cast bar
 enemy.cast = CastBar(enemy, 16, 11)
 enemy.cast:SetPoint("TOPLEFT", enemy, "BOTTOMLEFT", 8, -4)
 enemy.cast:SetPoint("TOPRIGHT", enemy, "BOTTOMRIGHT", -8, -4)
 
-local ownAuras = AuraStrip()
+local ownAuras = AuraStrip("SpectatorOwnAura")
 
 local ownCast = CastBar(UIParent, 20, 12)                    -- where players know it from
 ownCast:SetWidth(260)
