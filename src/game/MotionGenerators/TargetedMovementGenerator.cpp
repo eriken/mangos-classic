@@ -354,7 +354,13 @@ void ChaseMovementGenerator::HandleFinalizedMovement(Unit& owner)
 {
     this->i_targetReached = true;
     if (!owner.HasInArc(this->i_target.getTarget(), 0.01f))
+    {
         owner.SetInFront(this->i_target.getTarget());
+        // Clients turn a creature to its target by themselves, but a player only when told. Bots chase, and were seen to
+        // fight with their backs to the enemy.
+        if (owner.IsPlayer())
+            owner.SendHeartBeat();
+    }
     this->m_closenessAndFanningTimer = CHASE_CLOSENESS_TIMER;
     this->i_target->GetPosition(this->i_lastTargetPos.x, this->i_lastTargetPos.y, this->i_lastTargetPos.z, owner.GetTransport());
     switch (m_currentMode)
