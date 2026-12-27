@@ -6965,6 +6965,9 @@ int32 Unit::DealHeal(Unit* pVictim, uint32 addhealth, SpellEntry const* spellInf
 {
     int32 gain = pVictim->ModifyHealth(int32(addhealth));
 
+    if (pVictim->GetTypeId() == TYPEID_PLAYER)
+        static_cast<Player*>(pVictim)->GainManaFromHealing(this, gain);
+
     Unit* unit = this;
 
     if (GetTypeId() == TYPEID_UNIT && ((Creature*)this)->IsTotem() && ((Totem*)this)->GetTotemType() != TOTEM_STATUE)

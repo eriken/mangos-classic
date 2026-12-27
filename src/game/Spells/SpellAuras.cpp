@@ -4735,6 +4735,8 @@ void Aura::PeriodicTick()
                 GetCasterGuid().GetString().c_str(), target->GetGuidStr().c_str(), pdamage, GetId());
 
             int32 gain = target->ModifyHealth(pdamage);
+            if (target->GetTypeId() == TYPEID_PLAYER)
+                static_cast<Player*>(target)->GainManaFromHealing(pCaster, gain);
             SpellPeriodicAuraLogInfo pInfo(this, pdamage, 0, 0, 0.0f);
             target->SendPeriodicAuraLog(&pInfo);
 

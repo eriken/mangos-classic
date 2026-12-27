@@ -1514,6 +1514,7 @@ class Player : public Unit
         uint32 CalculateTalentsPoints() const;
         uint32 GetMainTalentTab() const;                    // the tree with the most points, 0 without one
         bool IsTanking() const;                             // built to tank, and set up for it now
+        void GainManaFromHealing(Unit const* healer, int32 gain); // a tanking paladin, healed by somebody else
 
         uint32 GetFreePrimaryProfessionPoints() const { return GetUInt32Value(PLAYER_CHARACTER_POINTS2); }
         void SetFreePrimaryProfessions(uint16 profs) { SetUInt32Value(PLAYER_CHARACTER_POINTS2, profs); }

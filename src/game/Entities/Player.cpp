@@ -2996,6 +2996,17 @@ bool Player::IsTanking() const
     }
 }
 
+void Player::GainManaFromHealing(Unit const* healer, int32 gain)
+{
+    const float rate = sWorld.getConfig(CONFIG_FLOAT_RATE_MANA_TANK_HEALED);
+    if (rate <= 0.f || gain <= 0 || getClass() != CLASS_PALADIN || !healer || !IsAlive() || !IsTanking())
+        return;
+
+    Player const* player = healer->GetBeneficiaryPlayer();  // of a totem or a pet: its owner
+    if (player && player != this)
+        ModifyPower(POWER_MANA, int32(std::lround(gain * rate)));
+}
+
 void Player::InitTalentForLevel()
 {
     UpdateFreeTalentPoints();

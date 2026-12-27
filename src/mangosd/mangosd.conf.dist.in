@@ -1386,6 +1386,12 @@ Visibility.AIRelocationNotifyDelay = 1000
 #        points in Protection or, for the druid, Feral Combat.
 #        Default: 1 (as in 1.12.1)
 #
+#    Rate.Mana.TankHealed
+#        Part of the health that others restore to a paladin who is built to tank and tanking (see Rate.Threat.Tank)
+#        that the paladin also gets as mana, as with Spiritual Attunement in later versions. Not for overhealing.
+#        Default: 0 (as in 1.12.1)
+#                 0.1 (10%)
+#
 #    Rate.Health
 #    Rate.Mana
 #    Rate.Rage.Income
@@ -1545,6 +1551,7 @@ Visibility.AIRelocationNotifyDelay = 1000
 Rate.Health = 1
 Rate.Mana = 1
 Rate.Threat.Tank = 1
+Rate.Mana.TankHealed = 0
 Rate.Rage.Income = 1
 Rate.Rage.Loss = 1
 Rate.Focus = 1
