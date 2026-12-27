@@ -1696,7 +1696,7 @@ class Unit : public WorldObject
 
         virtual bool HasSpell(uint32 /*spellID*/) const { return false; }
 
-        bool HasStealthAura()      const { return HasAuraType(SPELL_AURA_MOD_STEALTH); }
+        bool HasStealthAura() const;                        // one that hides, not one that only makes hiding harder
         bool HasInvisibilityAura() const { return HasAuraType(SPELL_AURA_MOD_INVISIBILITY); }
         bool isFeared()  const { return HasAuraType(SPELL_AURA_MOD_FEAR); }
         bool isInRoots() const { return HasAuraType(SPELL_AURA_MOD_ROOT); }

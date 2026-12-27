@@ -5556,6 +5556,12 @@ void Unit::_ApplyAllAuraMods()
     }
 }
 
+bool Unit::HasStealthAura() const
+{
+    AuraList const& auras = GetAurasByType(SPELL_AURA_MOD_STEALTH);
+    return std::any_of(auras.begin(), auras.end(), [](Aura const* aura) { return aura->GetModifier()->m_amount >= 0; });
+}
+
 bool Unit::HasAuraType(AuraType auraType) const
 {
     return !GetAurasByType(auraType).empty();

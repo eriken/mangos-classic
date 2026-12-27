@@ -2574,6 +2574,10 @@ void Aura::HandleModStealth(bool apply, bool Real)
     // TODO: add mask
     target->GetVisibilityData().AddStealthStrength(StealthType(m_modifier.m_miscvalue), apply ? m_modifier.m_amount : -m_modifier.m_amount);
 
+    // Touch of Zanzil makes stealth worse: it hides nobody
+    if (m_modifier.m_amount < 0)
+        return;
+
     if (apply)
     {
         // drop flag at stealth in bg
@@ -2598,7 +2602,7 @@ void Aura::HandleModStealth(bool apply, bool Real)
     else
     {
         // only at real aura remove of _last_ SPELL_AURA_MOD_STEALTH
-        if (Real && !target->HasAuraType(SPELL_AURA_MOD_STEALTH))
+        if (Real && !target->HasStealthAura())
         {
             // if no GM invisibility
             if (target->GetVisibility() != VISIBILITY_OFF)
@@ -2672,7 +2676,7 @@ void Aura::HandleInvisibility(bool apply, bool Real)
             if (target->GetVisibility() != VISIBILITY_OFF)
             {
                 // if have stealth aura then already have stealth visibility
-                if (!target->HasAuraType(SPELL_AURA_MOD_STEALTH))
+                if (!target->HasStealthAura())
                     target->SetVisibilityWithoutUpdate(VISIBILITY_ON);
             }
         }
