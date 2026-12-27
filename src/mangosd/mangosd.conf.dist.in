@@ -1380,6 +1380,12 @@ Visibility.AIRelocationNotifyDelay = 1000
 ###################################################################################################################
 # SERVER RATES
 #
+#    Rate.Threat.Tank
+#        Threat of players built to tank, on top of what stances, forms and talents give: a warrior in Defensive
+#        Stance with a shield, a druid in bear form, a paladin with Righteous Fury and a shield, and most talent
+#        points in Protection or, for the druid, Feral Combat.
+#        Default: 1 (as in 1.12.1)
+#
 #    Rate.Health
 #    Rate.Mana
 #    Rate.Rage.Income
@@ -1538,6 +1544,7 @@ Visibility.AIRelocationNotifyDelay = 1000
 
 Rate.Health = 1
 Rate.Mana = 1
+Rate.Threat.Tank = 1
 Rate.Rage.Income = 1
 Rate.Rage.Loss = 1
 Rate.Focus = 1

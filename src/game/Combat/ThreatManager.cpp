@@ -25,6 +25,7 @@
 #include "Globals/ObjectAccessor.h"
 #include "Entities/UnitEvents.h"
 #include "Spells/SpellAuras.h"
+#include "World/World.h"
 
 //==============================================================
 //================= ThreatCalcHelper ===========================
@@ -53,6 +54,12 @@ float ThreatCalcHelper::CalcThreat(Unit* hatedUnit, Unit* hatingUnit, float thre
     }
 
     threat = hatedUnit->ApplyTotalThreatModifier(threat, schoolMask);
+
+    // Real tanks hold a creature more easily than in 1.12.1, where a fury warrior did best (Rate.Threat.Tank)
+    const float tankRate = sWorld.getConfig(CONFIG_FLOAT_RATE_THREAT_TANK);
+    if (tankRate != 1.f && threat > 0.f && hatedUnit->GetTypeId() == TYPEID_PLAYER && static_cast<Player*>(hatedUnit)->IsTanking())
+        threat *= tankRate;
+
     return threat;
 }
 

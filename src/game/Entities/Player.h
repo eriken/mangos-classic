@@ -1512,6 +1512,8 @@ class Player : public Unit
         void InitTalentForLevel();
         void LearnTalent(uint32 talentId, uint32 talentRank);
         uint32 CalculateTalentsPoints() const;
+        uint32 GetMainTalentTab() const;                    // the tree with the most points, 0 without one
+        bool IsTanking() const;                             // built to tank, and set up for it now
 
         uint32 GetFreePrimaryProfessionPoints() const { return GetUInt32Value(PLAYER_CHARACTER_POINTS2); }
         void SetFreePrimaryProfessions(uint16 profs) { SetUInt32Value(PLAYER_CHARACTER_POINTS2, profs); }
@@ -2529,6 +2531,7 @@ class Player : public Unit
         uint32 m_resetTalentsCost;
         time_t m_resetTalentsTime;
         uint32 m_usedTalentCount;
+        mutable int32 m_mainTalentTab = -1;                 // -1: to be worked out again
 
         // Social
         PlayerSocial* m_social;

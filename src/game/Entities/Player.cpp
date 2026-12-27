@@ -2949,6 +2949,53 @@ void Player::UpdateFreeTalentPoints(bool resetIfNeed)
     }
 }
 
+uint32 Player::GetMainTalentTab() const
+{
+    if (m_mainTalentTab >= 0)
+        return m_mainTalentTab;
+
+    std::map<uint32, uint32> points;
+    for (uint32 i = 0; i < sTalentStore.GetNumRows(); ++i)
+        if (TalentEntry const* talent = sTalentStore.LookupEntry(i))
+            for (int32 rank = MAX_TALENT_RANK - 1; rank >= 0; --rank)
+                if (talent->RankID[rank] && HasSpell(talent->RankID[rank]))
+                {
+                    points[talent->TalentTab] += rank + 1;
+                    break;
+                }
+
+    uint32 most = 0;
+    m_mainTalentTab = 0;
+    for (auto const& [tab, spent] : points)
+    {
+        if (spent == most)
+            m_mainTalentTab = 0;                            // as much in two trees: neither is the main one
+        else if (spent > most)
+        {
+            m_mainTalentTab = tab;
+            most = spent;
+        }
+    }
+    return m_mainTalentTab;
+}
+
+bool Player::IsTanking() const
+{
+    const uint32 warriorProtection = 163, druidFeral = 281, paladinProtection = 383, righteousFury = 25780;
+
+    switch (getClass())
+    {
+        case CLASS_WARRIOR:
+            return GetShapeshiftForm() == FORM_DEFENSIVESTANCE && GetShield() && GetMainTalentTab() == warriorProtection;
+        case CLASS_DRUID:
+            return (GetShapeshiftForm() == FORM_BEAR || GetShapeshiftForm() == FORM_DIREBEAR) && GetMainTalentTab() == druidFeral;
+        case CLASS_PALADIN:
+            return HasAura(righteousFury) && GetShield() && GetMainTalentTab() == paladinProtection;
+        default:
+            return false;
+    }
+}
+
 void Player::InitTalentForLevel()
 {
     UpdateFreeTalentPoints();
@@ -3532,6 +3579,7 @@ bool Player::addSpell(uint32 spell_id, bool active, bool learning, bool dependen
     {
         // update used talent points count
         m_usedTalentCount += GetTalentSpellCost(talentPos);
+        m_mainTalentTab = -1;
         UpdateFreeTalentPoints(false);
     }
 
@@ -3700,6 +3748,7 @@ void Player::removeSpell(uint32 spell_id, bool disabled, bool learn_low_rank, bo
         else
             m_usedTalentCount = 0;
 
+        m_mainTalentTab = -1;
         UpdateFreeTalentPoints(false);
     }
 
