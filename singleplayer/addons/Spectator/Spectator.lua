@@ -506,6 +506,8 @@ frame:SetScript("OnEvent", function()
         end
     else
         HideStock()
+        -- the tips for new players: their window is hidden, but each still came with a chime
+        if TutorialsEnabled() == 1 then ClearTutorials() end
         BindKeys()
     end
 end)
