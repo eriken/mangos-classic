@@ -368,15 +368,17 @@ static bool IsListedAura(SpellEntry const* spellInfo)
 }
 
 // The client reads icons and stacks of auras from the units themselves, but is told the time left of its own character's
-// alone. So the seconds left on those of the target and of the target's target go to the interface, in the order in which
-// the client lists them: CHAT_MSG_ADDON with the prefix "SpectateAuras" and "<self or target> <name> <buffs> <debuffs>",
+// alone. So the seconds left on those of the target, of the target's target and of whom the spectator itself has selected go
+// to the interface, in the order in which the client lists them: CHAT_MSG_ADDON with the prefix "SpectateAuras" and
+// "<self, target or picked> <name> <buffs> <debuffs>",
 // separated by tabs, the times by commas; 0 is an aura without an end.
 void Player::SendSpectatedAuraTimes(Player* target, uint32 diff)
 {
-    Unit const* const units[] = { target, target->GetTarget() };
+    static char const* const who[] = { "self", "target", "picked" };
+    Unit const* const units[] = { target, target->GetTarget(), GetSpectatorsPick() };
     std::string auras;
-    std::string messages[2];
-    for (uint32 i = 0; i < 2; ++i)
+    std::string messages[3];
+    for (uint32 i = 0; i < 3; ++i)
     {
         if (!units[i])
             continue;
@@ -387,7 +389,7 @@ void Player::SendSpectatedAuraTimes(Player* target, uint32 diff)
                 slots[holder.second->GetAuraSlot()] = holder.second;
 
         std::string times[2];
-        auras += units[i]->GetObjectGuid().GetString();
+        auras += who[i] + units[i]->GetObjectGuid().GetString();
         for (uint32 slot = 0; slot < MAX_AURAS; ++slot)
         {
             if (!slots[slot])
@@ -400,7 +402,7 @@ void Player::SendSpectatedAuraTimes(Player* target, uint32 diff)
             list += std::to_string((left + IN_MILLISECONDS - 1) / IN_MILLISECONDS);
             auras += ' ' + std::to_string(slot) + ':' + std::to_string(slots[slot]->GetId());
         }
-        messages[i] = std::string("SpectateAuras\t") + (i ? "target" : "self") + '\t' + units[i]->GetName() + '\t' + times[0] + '\t' + times[1];
+        messages[i] = std::string("SpectateAuras\t") + who[i] + '\t' + units[i]->GetName() + '\t' + times[0] + '\t' + times[1];
     }
 
     m_spectating->auraTimer += diff;
@@ -420,15 +422,24 @@ void Player::SendSpectatedAuraTimes(Player* target, uint32 diff)
     }
 }
 
-// The client's interface learns of its own character's casts alone. Those of the target, of the target's target and of a
-// party go to it as CHAT_MSG_ADDON with the prefix "SpectateCast" and, separated by tabs: "self", "target" or "member", the
-// caster's name, the state, the milliseconds left and in all, and the spell's name. The state is "cast", "channel" (sent
+// Whom the spectator has clicked on, to look at besides the target
+Unit* Player::GetSpectatorsPick() const
+{
+    Unit* unit = GetSelectionGuid() && GetSelectionGuid() != GetObjectGuid() ? GetMap()->GetUnit(GetSelectionGuid()) : nullptr;
+    return unit && HasAtClient(unit) ? unit : nullptr;
+}
+
+// The client's interface learns of its own character's casts alone. Those of the target, of the target's target, of the
+// spectator's own pick and of a party go to it as CHAT_MSG_ADDON with the prefix "SpectateCast" and, separated by tabs:
+// "self", "target", "picked" or "member", the caster's name, the state, the milliseconds left and in all, and the spell's name. The state is "cast", "channel" (sent
 // at the start, and again when a hit has moved the end), "done" or "stopped".
 void Player::SendSpectatedCasts(Player* target)
 {
     std::vector<std::pair<char const*, Unit const*>> units = { { "self", target } };
     if (Unit const* its = target->GetTarget())
         units.emplace_back("target", its);
+    if (Unit const* pick = GetSpectatorsPick())
+        units.emplace_back("picked", pick);
     if (Group* group = target->GetGroup(); group && group->GetMembersCount() <= MAX_GROUP_SIZE)
         for (GroupReference* itr = group->GetFirstMember(); itr; itr = itr->next())
             if (Player const* member = itr->getSource(); member && member != target && member->IsInMap(target))

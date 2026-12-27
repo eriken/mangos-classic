@@ -133,6 +133,8 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   lists an enemy's buffs only with `UNIT_FLAG_AURAS_VISIBLE`, which only a spectator is sent on every unit.
 - Cast bars: of the followed one (below the middle of the screen), its target (under its frame) and the rest of a party (in their
   cells). An addon learns only of its own character's casts, so the server sends these too (`SendSpectatedCasts`).
+- Whom the spectator itself clicks on gets a frame of the same kind at the right, "Your target", with aura times and casts too
+  (`GetSpectatorsPick`). The followed one takes no notice of it.
 - The map hides what the client's own character has not explored; the spectator's body has explored everything.
 - The panel's Characters page is a list, a row each, read 100 at a time as you scroll; a row opens the character over it
   (`#characters/<number or name>`). It only reads: gear, bags, talents, skills and reputation from the databases

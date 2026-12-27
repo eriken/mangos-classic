@@ -1,8 +1,9 @@
 -- The server sends a spectator the watched group as its own raid, and the name of the one the camera follows
 -- as an addon message with the prefix "Spectate" (Spectator.cpp). Nothing here is the player's own, only the experience
 -- of the one the camera follows is sent as if it were. The client knows which auras others have, but not for how long:
--- the server sends the times for the followed one and its target with the prefix "SpectateAuras". Nor does it tell an addon
--- of others' casts: they come with the prefix "SpectateCast", for the followed one, its target and the rest of a party.
+-- the server sends the times for the followed one, its target and the spectator's own target with the prefix
+-- "SpectateAuras". Nor does it tell an addon of others' casts: they come with the prefix "SpectateCast", for those three
+-- and the rest of a party.
 
 local BAR = "Interface\\TargetingFrame\\UI-StatusBar"
 local AURAS = 8
@@ -11,8 +12,8 @@ local POWER = { [0] = { 0.2, 0.4, 1 }, [1] = { 0.9, 0.2, 0.2 }, [2] = { 1, 0.5, 
 local watched               -- name of the one the camera follows
 local cells = {}
 local shown = {}            -- name of the member in each used cell
-local times = {}            -- "self" and "target": whose auras, and when each of them ends
-local casts = {}            -- by "self", "target" or "member" and the name: what it casts, or how the last cast ended
+local times = {}            -- "self", "target" and "picked": whose auras, and when each of them ends
+local casts = {}            -- by "self", "target", "picked" or "member" and the name: what it casts, or how the last cast ended
 
 -- The stock interface of the own character
 local HIDDEN = { "MainMenuBar", "MainMenuBarArtFrame", "MultiBarBottomLeft", "MultiBarBottomRight", "MultiBarLeft",
@@ -381,26 +382,40 @@ end
 local title = Text(UIParent, 14)
 title:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 14, -16)
 
-local enemy = Panel("SpectatorTarget", UIParent)
-enemy:SetWidth(300)
-enemy:SetHeight(62)
+-- A creature or player with its health, target, auras and cast
+local function TargetPanel(name)
+    local panel = Panel(name, UIParent)
+    panel:SetWidth(300)
+    panel:SetHeight(62)
+    panel:SetBackdropBorderColor(0.4, 0.4, 0.4)
+    panel.name = Text(panel, 13, "CENTER")
+    panel.name:SetPoint("TOP", panel, "TOP", 0, -7)
+    panel.health = Bar(panel, 16)
+    panel.health:SetPoint("TOPLEFT", panel, "TOPLEFT", 8, -24)
+    panel.health:SetPoint("TOPRIGHT", panel, "TOPRIGHT", -8, -24)
+    panel.health.text = Text(panel.health, 11, "CENTER")
+    panel.health.text:SetPoint("CENTER", panel.health, "CENTER", 0, 0)
+    panel.target = Text(panel, 10, "CENTER")
+    panel.target:SetPoint("BOTTOM", panel, "BOTTOM", 0, 7)
+    panel:Hide()
+    panel.auras = AuraStrip(name .. "Aura")
+    panel.auras:SetPoint("TOP", panel, "BOTTOM", 0, -28)   -- with room for the cast bar
+    panel.cast = CastBar(panel, 16, 11)
+    panel.cast:SetPoint("TOPLEFT", panel, "BOTTOMLEFT", 8, -4)
+    panel.cast:SetPoint("TOPRIGHT", panel, "BOTTOMRIGHT", -8, -4)
+    return panel
+end
+
+local enemy = TargetPanel("SpectatorTarget")
 enemy:SetPoint("TOP", UIParent, "TOP", 0, -14)
-enemy:SetBackdropBorderColor(0.4, 0.4, 0.4)
-enemy.name = Text(enemy, 13, "CENTER")
-enemy.name:SetPoint("TOP", enemy, "TOP", 0, -7)
-enemy.health = Bar(enemy, 16)
-enemy.health:SetPoint("TOPLEFT", enemy, "TOPLEFT", 8, -24)
-enemy.health:SetPoint("TOPRIGHT", enemy, "TOPRIGHT", -8, -24)
-enemy.health.text = Text(enemy.health, 11, "CENTER")
-enemy.health.text:SetPoint("CENTER", enemy.health, "CENTER", 0, 0)
-enemy.target = Text(enemy, 10, "CENTER")
-enemy.target:SetPoint("BOTTOM", enemy, "BOTTOM", 0, 7)
-enemy:Hide()
-enemy.auras = AuraStrip("SpectatorTargetAura")
-enemy.auras:SetPoint("TOP", enemy, "BOTTOM", 0, -28)       -- with room for the cast bar
-enemy.cast = CastBar(enemy, 16, 11)
-enemy.cast:SetPoint("TOPLEFT", enemy, "BOTTOMLEFT", 8, -4)
-enemy.cast:SetPoint("TOPRIGHT", enemy, "BOTTOMRIGHT", -8, -4)
+
+-- Whom the spectator has clicked on, whatever the followed one does
+local picked = TargetPanel("SpectatorPicked")
+picked:SetPoint("RIGHT", UIParent, "RIGHT", -14, 30)
+picked.title = Text(picked, 11, "CENTER")
+picked.title:SetPoint("BOTTOM", picked, "TOP", 0, 3)
+picked.title:SetText("Your target")
+picked.title:SetTextColor(1, 0.82, 0)
 
 local ownAuras = AuraStrip("SpectatorOwnAura")
 
@@ -408,24 +423,25 @@ local ownCast = CastBar(UIParent, 20, 12)                    -- where players kn
 ownCast:SetWidth(260)
 ownCast:SetPoint("BOTTOM", UIParent, "BOTTOM", 0, 140)
 
-local function FillEnemy(unit)
-    FillAuras(enemy.auras, unit, times.target)
-    if not unit or not UnitExists(unit) then enemy:Hide() return end
-    enemy.unitName = UnitName(unit)
+local function FillTarget(panel, unit, known)
+    FillAuras(panel.auras, unit, known)
+    if not unit or not UnitExists(unit) then panel:Hide() return end
+    panel.unitName = UnitName(unit)
     local level = UnitLevel(unit) or 0
     local rank = UnitClassification(unit)
-    enemy.name:SetText((UnitName(unit) or "") .. "  " .. (level > 0 and level or "??") .. (rank and rank ~= "normal" and " " .. rank or ""))
-    local health, most = SetHealth(enemy.health, unit)
-    enemy.health.text:SetText(health <= 0 and "dead" or health .. " / " .. most .. "  (" .. math.ceil(100 * health / most) .. "%)")
+    panel.name:SetText((UnitName(unit) or "") .. "  " .. (level > 0 and level or "??") .. (rank and rank ~= "normal" and " " .. rank or ""))
+    local health, most = SetHealth(panel.health, unit)
+    panel.health.text:SetText(health <= 0 and "dead" or health .. " / " .. most .. "  (" .. math.ceil(100 * health / most) .. "%)")
     local its = unit .. "target"
-    enemy.target:SetText(UnitExists(its) and "> " .. (UnitName(its) or "") or "")
-    enemy:Show()
+    panel.target:SetText(UnitExists(its) and "> " .. (UnitName(its) or "") or "")
+    panel:Show()
 end
 
 -- Each frame, or the bars would jerk
 local function UpdateCasts()
     FillCast(ownCast, "self", watched)
     if enemy:IsShown() then FillCast(enemy.cast, "target", enemy.unitName ~= watched and enemy.unitName) end
+    if picked:IsShown() then FillCast(picked.cast, "picked", picked.unitName) end
     for index, cell in ipairs(cells) do
         FillCast(cell.cast, "member", not cell.raid and shown[index] ~= watched and shown[index])
     end
@@ -470,7 +486,8 @@ local function Update()
     local low = false
     for group in pairs(rows) do if group > 4 then low = true end end
     enemy:SetPoint("TOP", UIParent, "TOP", 0, low and -264 or -14)
-    FillEnemy(enemyUnit)
+    FillTarget(enemy, enemyUnit, times.target)
+    FillTarget(picked, UnitExists("target") and not UnitIsUnit("target", "player") and "target" or nil, times.picked)
     FillAuras(ownAuras, watchedUnit, times.self)
 end
 

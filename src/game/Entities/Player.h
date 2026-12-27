@@ -2457,6 +2457,7 @@ class Player : public Unit
         void SendSpectatedGroup(Player* target, uint32 diff);
         void SendSpectatedAuraTimes(Player* target, uint32 diff);
         void SendSpectatedCasts(Player* target);
+        Unit* GetSpectatorsPick() const;
         void LoseSpectated();
         bool m_flyMode;                                     // set by SetCanFly, given back when the client loses it
         ObjectGuid m_curSelectionGuid;
