@@ -735,6 +735,12 @@ bool Unit::UpdateMeleeAttackingState()
 
 void Unit::SendHeartBeat()
 {
+#ifdef ENABLE_PLAYERBOTS
+    // A bot has no client that stamps its moves
+    if (IsPlayer() && !static_cast<Player*>(this)->isRealPlayer())
+        m_movementInfo.stime = World::GetCurrentMSTime();
+#endif
+
     WorldPacket data(MSG_MOVE_HEARTBEAT, 31);
     data << GetPackGUID();
     data << m_movementInfo;

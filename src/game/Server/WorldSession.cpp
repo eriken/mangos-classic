@@ -1261,6 +1261,16 @@ uint32 WorldSession::GetOneWayDelay() const
 
 void WorldSession::SynchronizeMovement(MovementInfo& movementInfo)
 {
+#ifdef ENABLE_PLAYERBOTS
+    // What a bot sends has no client's clock but the server's own stamp from the last time. With the delay added again at every
+    // stop the stamps ran far ahead, and clients held back each turn of a bot by up to a second.
+    if (!m_socket)
+    {
+        movementInfo.stime = World::GetCurrentMSTime();
+        return;
+    }
+#endif
+
     if (m_clientTimeDelay == 0)
         m_clientTimeDelay = WorldTimer::getMSTime() - movementInfo.ctime;
     movementInfo.stime = movementInfo.ctime + m_clientTimeDelay + MOVEMENT_PACKET_TIME_DELAY;
