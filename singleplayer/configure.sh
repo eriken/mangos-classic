@@ -8,6 +8,9 @@
 # A later layer wins. A key that the .dist file only has commented out ("# Key = default") is added at
 # the end. A key it does not have at all is an error, so an upstream rename cannot silently drop a setting.
 #
+# The servers import each <name>.conf into <name>.db when they start and rename it <name>.conf.old. The files here stay
+# the source: every import replaces all the settings, so a change with "config set" or --set lasts until the next start.
+#
 # Usage: singleplayer/configure.sh
 # The generated .conf files are overwritten every run: change settings in a .local.conf.
 set -euo pipefail
@@ -64,6 +67,7 @@ for dist in "${dists[@]}"; do
   layers=()
   [[ -f "$OURS/$name.conf" ]] && layers+=("$OURS/$name.conf")
   [[ -f "$ETC/$name.local.conf" ]] && layers+=("$ETC/$name.local.conf")
+  rm -f "$ETC/$name.conf.old"*  # the file generated for an earlier start; the servers would keep one of each
   if apply "$dist" "$ETC/$name.conf" ${layers[@]+"${layers[@]}"}; then
     echo "$name.conf: ${#layers[@]} override file(s)"
   else

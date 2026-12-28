@@ -25,15 +25,14 @@
 
 #include "Common.h"
 
-#include "Network/AsyncSocket.hpp"
 
-#include <deque>
-#include <functional>
-#include <vector>
+#include <cm/net/Connection.h>
+
+#include <memory>
 #include <string>
 
 /// Remote Administration socket
-class RASocket : public MaNGOS::AsyncSocket<RASocket>
+class RASocket : public std::enable_shared_from_this<RASocket>
 {
     private:
         enum AuthLevel
@@ -43,26 +42,26 @@ class RASocket : public MaNGOS::AsyncSocket<RASocket>
             Authenticated
         };
 
+        std::shared_ptr<cm::net::Connection> const m_connection;
+
         const bool m_secure;
         bool m_restricted;
 
         std::string m_input;
-        std::deque<std::string> m_output;                   // only the network thread touches it
 
         AuthLevel m_authLevel;
         AccountTypes m_accountLevel;
         uint32 m_accountId;
 
-        virtual bool ProcessIncomingData() override;
         bool HandleInput();
         void Send(const std::string& message);
-        void WriteNext();
 
     public:
-        RASocket(boost::asio::io_context& context);
-        virtual ~RASocket();
+        explicit RASocket(std::shared_ptr<cm::net::Connection> connection);
+        ~RASocket();
 
-        bool OnOpen() override;
+        /// The whole life of the connection, to its end
+        boost::asio::awaitable<void> Run();
 };
 #endif
 /// @}

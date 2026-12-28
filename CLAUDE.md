@@ -107,7 +107,9 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
 - Config: `singleplayer/config/<name>.conf` holds only the keys we change, each with its reason.
   `configure.sh` writes `<root>/server/etc/*.conf` from the `.dist` files plus those overrides, and fails
   on a key the `.dist` file lacks, so an upstream rename can't drop a setting silently. Personal changes
-  go in `<root>/server/etc/<name>.local.conf`, which wins and is not committed.
+  go in `<root>/server/etc/<name>.local.conf`, which wins and is not committed. The servers import each `.conf` into a
+  `<name>.db` beside it when they start and rename it `.conf.old`; as the files are written anew for every start, a
+  change made with `config set` lasts until the next one. `config show` in the console says what differs from the defaults.
 - The panel's character page shows the character in 3D with its gear, like an armory. `panel_art.py` reads the
   client's MPQ archives (`WOW_DATA`, else `~/Games/wow-1.12.1/client/Data`) and says which files make up a
   character; `panel_model.js` decodes the BLP and M2 files and draws them with WebGL. The rules come from

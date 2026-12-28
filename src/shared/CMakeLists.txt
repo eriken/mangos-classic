@@ -44,6 +44,8 @@ set(SRC_GRP_DATABASE
     Database/DatabaseImpl.h
     Database/DatabaseMysql.cpp
     Database/DatabaseMysql.h
+    Database/DatabaseMysqlOrSqlite.cpp
+    Database/DatabaseMysqlOrSqlite.h
     Database/DatabasePostgre.cpp
     Database/DatabasePostgre.h
     Database/DatabaseSqlite.cpp
@@ -67,6 +69,8 @@ set(SRC_GRP_DATABASE
     Database/SQLStorage.cpp
     Database/SQLStorage.h
     Database/SQLStorageImpl.h
+    Database/WorldContent.cpp
+    Database/WorldContent.h
 )
 
 set(SRC_GRP_DATABASE_DBC
@@ -95,11 +99,6 @@ if(BUILD_METRICS)
         Metric/Metric.h
     )
 endif()
-
-set(SRC_GRP_NETWORK
-    Network/AsyncSocket.hpp
-    Network/AsyncListener.hpp
-)
 
 set(SRC_GRP_PLATFORM
     Platform/CompilerDefs.h
@@ -145,7 +144,6 @@ set(LIBRARY_SRCS
     ${SRC_GRP_LOG}
     ${SRC_GRP_METRIC}
     ${SRC_GRP_MT}
-    ${SRC_GRP_NETWORK}
     ${SRC_GRP_PLATFORM}
     ${SRC_GRP_UTIL}
     Common.cpp
@@ -191,11 +189,6 @@ if(BUILD_METRICS)
     )
 endif()
 
-source_group("Network"
-  FILES
-    ${SRC_GRP_NETWORK}
-)
-
 source_group("Platform"
   FILES
     ${SRC_GRP_PLATFORM}
@@ -223,7 +216,7 @@ target_include_directories(${LIBRARY_NAME}
 )
 
 target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-compile-option-interface)
-target_link_libraries(${LIBRARY_NAME} PRIVATE cm::log PUBLIC cm::paths)
+target_link_libraries(${LIBRARY_NAME} PRIVATE cm::log PUBLIC cm::config cm::content cm::net cm::paths)
 
 if(UNIX)
   target_link_libraries(${LIBRARY_NAME}
@@ -245,9 +238,8 @@ endif()
 if(POSTGRESQL AND POSTGRESQL_FOUND)
   target_include_directories(${LIBRARY_NAME} PUBLIC ${PostgreSQL_INCLUDE_DIRS})
   target_link_libraries(${LIBRARY_NAME} PUBLIC ${PostgreSQL_LIBRARIES})
-elseif(SQLITE)
-  target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-sqlite)
 endif()
+target_link_libraries(${LIBRARY_NAME} PUBLIC cmangos-sqlite)
 
 if (WIN32)
   # Copy the provided dlls to the dev folder, by a target of its own: as a build step of this library, everything that uses
