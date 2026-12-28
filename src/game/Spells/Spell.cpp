@@ -6687,6 +6687,12 @@ SpellCastResult Spell::CheckItems()
                 {
                     totems -= 1;
                 }
+#ifdef ENABLE_PLAYERBOTS
+                else if (p_caster->GetPlayerbotAI() && p_caster->GetPlayerbotAI()->HasToolLike(i))
+                {
+                    totems -= 1;
+                }
+#endif
             }
             else
                 totems -= 1;
