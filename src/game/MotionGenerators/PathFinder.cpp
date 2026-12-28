@@ -254,12 +254,17 @@ bool PathFinder::calculate(Vector3 const& start, Vector3 const& dest, bool force
     // The mesh has the bottom of a lake or sea and its surface, which meet only at the shore: whoever swam between the two went
     // ashore and back over the water. It also has holes there, where bots hung in the water and creatures stood on the bottom. A swimmer needs
     // no ground: it goes straight to what it can see, with water all the way.
-    if (m_sourceUnit && !m_straightLine && m_sourceUnit->CanSwim() && IsLongWayInWater(start, dest) && CanSwimStraight(start, dest))
+    if (m_sourceUnit && !m_straightLine && m_sourceUnit->CanSwim() && IsLongWayInWater(start, dest))
     {
-        clear();
-        setEndPosition(dest);
-        BuildShortcut();
-        m_type = PathType(PATHFIND_NORMAL | PATHFIND_NOT_USING_PATH);
+        if (CanSwimStraight(start, dest))
+        {
+            clear();
+            setEndPosition(dest);
+            BuildShortcut();
+            m_type = PathType(PATHFIND_NORMAL | PATHFIND_NOT_USING_PATH);
+        }
+        else
+            TryPathFromSurface(start, dest);
     }
 
     return true;
@@ -275,13 +280,47 @@ bool PathFinder::IsLongWayInWater(Vector3 const& start, Vector3 const& dest) con
     if (straight > 100.0f)
         return false;
 
+    return GetLengthTo(dest) > straight * 1.25f + 2.0f;
+}
+
+float PathFinder::GetLengthTo(Vector3 const& dest) const
+{
     float length = 0.0f;
     for (size_t i = 1; i < m_pathPoints.size(); ++i)
         length += (m_pathPoints[i] - m_pathPoints[i - 1]).length();
     if (!m_pathPoints.empty())
         length += (dest - m_pathPoints.back()).length();    // it can end below or above the goal
+    return length;
+}
 
-    return length > straight * 1.25f + 2.0f;
+// Near a steep bank the bottom is closer to a swimmer than the surface, and its way began there: along the bottom to where it
+// rises, and back along the shore.
+void PathFinder::TryPathFromSurface(Vector3 const& start, Vector3 const& dest)
+{
+    GridMapLiquidData water;
+    if (m_sourceUnit->GetTransport() ||
+            !(m_sourceUnit->GetTerrain()->getLiquidStatus(start.x, start.y, start.z, MAP_ALL_LIQUIDS, &water) & (LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER)) ||
+            !m_sourceUnit->GetMap()->IsInLineOfSight(start.x, start.y, start.z, start.x, start.y, water.level, true))
+        return;
+
+    PointsArray const points = m_pathPoints;
+    Vector3 const actualEnd = getActualEndPosition();
+    PathType const type = m_type;
+    float const length = (type & PATHFIND_NOPATH) ? std::numeric_limits<float>::max() : GetLengthTo(dest);
+
+    clear();
+    setEndPosition(dest);
+    BuildPolyPath(Vector3(start.x, start.y, water.level), dest);
+
+    if (m_type == PATHFIND_NORMAL && !m_pathPoints.empty() && GetLengthTo(dest) < length * 0.8f)
+        m_pathPoints.front() = start;
+    else
+    {
+        clear();
+        m_pathPoints = points;
+        setActualEndPosition(actualEnd);
+        m_type = type;
+    }
 }
 
 bool PathFinder::CanSwimStraight(Vector3 const& start, Vector3 const& dest) const

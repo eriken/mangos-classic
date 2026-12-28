@@ -172,6 +172,8 @@ class PathFinder
         void updateFilter();
         bool IsLongWayInWater(Vector3 const& start, Vector3 const& dest) const;
         bool CanSwimStraight(Vector3 const& start, Vector3 const& dest) const;
+        float GetLengthTo(Vector3 const& dest) const;
+        void TryPathFromSurface(Vector3 const& start, Vector3 const& dest);
 
         // smooth path aux functions
         uint32 fixupCorridor(dtPolyRef* path, uint32 npath, uint32 maxPath,
