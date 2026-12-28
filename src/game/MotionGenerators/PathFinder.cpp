@@ -249,22 +249,41 @@ bool PathFinder::calculate(Vector3 const& start, Vector3 const& dest, bool force
         }
     }
 
-    // The mesh has holes in lakes and seas, where a bot found no way and hung in the water. A swimmer needs no ground: it
-    // goes straight to what it can see, with water all the way.
-    if (m_sourceUnit && m_sourceUnit->IsPlayer() && static_cast<Player const*>(m_sourceUnit)->GetPlayerbotAI() &&
-            (m_type & PATHFIND_NOPATH) && CanSwimStraight(start, dest))
+#endif
+
+    // The mesh has the bottom of a lake or sea and its surface, which meet only at the shore: whoever swam between the two went
+    // ashore and back over the water. It also has holes there, where bots hung in the water and creatures stood on the bottom. A swimmer needs
+    // no ground: it goes straight to what it can see, with water all the way.
+    if (m_sourceUnit && !m_straightLine && m_sourceUnit->CanSwim() && IsLongWayInWater(start, dest) && CanSwimStraight(start, dest))
     {
         clear();
         setEndPosition(dest);
         BuildShortcut();
         m_type = PathType(PATHFIND_NORMAL | PATHFIND_NOT_USING_PATH);
     }
-#endif
 
     return true;
 }
 
-#ifdef ENABLE_PLAYERBOTS
+bool PathFinder::IsLongWayInWater(Vector3 const& start, Vector3 const& dest) const
+{
+    if (m_type & PATHFIND_NOPATH)
+        return true;
+
+    // farther than that, nobody fights, and a bot on its way has reasons for the way it takes
+    float const straight = (dest - start).length();
+    if (straight > 100.0f)
+        return false;
+
+    float length = 0.0f;
+    for (size_t i = 1; i < m_pathPoints.size(); ++i)
+        length += (m_pathPoints[i] - m_pathPoints[i - 1]).length();
+    if (!m_pathPoints.empty())
+        length += (dest - m_pathPoints.back()).length();    // it can end below or above the goal
+
+    return length > straight * 1.25f + 2.0f;
+}
+
 bool PathFinder::CanSwimStraight(Vector3 const& start, Vector3 const& dest) const
 {
     if (m_sourceUnit->GetTransport())
@@ -275,14 +294,16 @@ bool PathFinder::CanSwimStraight(Vector3 const& start, Vector3 const& dest) cons
     int const steps = std::max(1, int(way.length() / 3.0f));
     for (int i = 0; i <= steps; ++i)
     {
+        // not above it: on a jetty, for one
         Vector3 const p = start + way * (float(i) / steps);
-        if (!terrain->IsInWater(p.x, p.y, p.z))
+        if (!(terrain->getLiquidStatus(p.x, p.y, p.z, MAP_ALL_LIQUIDS) & (LIQUID_MAP_WATER_WALK | LIQUID_MAP_IN_WATER | LIQUID_MAP_UNDER_WATER)))
             return false;
     }
 
     return m_sourceUnit->GetMap()->IsInLineOfSight(start.x, start.y, start.z + 1.0f, dest.x, dest.y, dest.z + 1.0f, true);
 }
 
+#ifdef ENABLE_PLAYERBOTS
 void PathFinder::setArea(uint32 mapId, float x, float y, float z, uint32 area, float range)
 {
     if (!MaNGOS::IsValidMapCoord(x, y, z))
