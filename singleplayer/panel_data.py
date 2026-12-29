@@ -37,6 +37,30 @@ SKILL_KINDS = {11: "Professions", 9: "Secondary skills", 6: "Weapon skills"}  # 
 # Where Spell.dbc keeps the values that descriptions refer to; the first of three where each effect has one.
 FIELD = {"chance": 25, "charges": 26, "duration": 30, "stack": 39, "dice": 64, "base_dice": 67, "points": 76,
          "radius": 88, "period": 94, "chain": 100, "misc": 106, "per_combo": 112, "max_level": 159, "targets": 163}
+QUEST_STATES = {"1": "ready", "3": "going", "5": "failed"}  # QuestStatus in QuestDef.h; the others are not in the log
+COLORS = re.compile(r"\|c[0-9a-fA-F]{8}|\|H[^|]*\|h|\|h|\|r")  # how the game's texts mark links
+# What playerbots calls a bot's actions and events (PlayerbotAI::NoteRecentAct), for people. None: said by another one already.
+ACTS = {"KillCreature": "Killed", "StoreLootAction": "Looted", "BuyAction": "Bought", "SellAction": "Sold", "TrainerAction": "Learned",
+        "EquipAction": "Put on", "AhAction": "Put up for auction", "AhBidAction": "Bid on", "MailAction": "Took from the mail",
+        "SmartDestroyItemAction": "Threw away", "AcceptQuestAction": "Took the quest", "AcceptQuestShareAction": "Took the shared quest",
+        "TalkToQuestGiverAction": "Talked about the quest", "QuestUpdateAddKillAction": "Got further with", "QuestUpdateCompleteAction": "Did all of",
+        "QuestUpdateFailedTimerAction": "Ran out of time for", "RepairAllAction": "Repaired its gear", "CheckMountStateAction": "Mounted",
+        "UseHearthStoneAction": "Used the hearthstone", "ReviveFromCorpseAction": "Came back to life at its body",
+        "ReviveFromSpiritHealerAction": "Came back to life at the spirit healer", "AutoSetTalentsAction": "Chose talents",
+        "Died": "Died, killed by", "Unstuck": "Was stuck, and tried to get loose", "LeaveGroupAction": "Left the group of", "GuildAcceptAction": "Joined the guild",
+        "GuildLeaveAction": "Left the guild", "QuestUpdateAddItemAction": None, "QueryItemUsageAction": None, "XpGainAction": None,
+        "AttackAnythingAction": "Went for", "SoloPull": None, "VanishEscape": None, "AltLevelSync": None,
+        "move to travel target": "On its way to", "choose travel target": "Decided to", "melee": "Attacked", "attack anything": None,
+        "solo pull": "Pulled", "drink": "Drank", "food": "Ate", "flee": "Moved away from", "find corpse": "Ran back to its body",
+        "wait out sickness": "Waited out resurrection sickness", "revive from corpse": None, "rpg stay": "Stood about in town",
+        "move to rpg target": "Walked to someone in town", "check mail": "Checked the mail", "clean quest log": "Cleaned up its quest log",
+        "shoot": "Shot", "hearthstone": None, "update pve strats": None, "pet autocast": None, "equip upgrades": None, "gossip hello": None,
+        "rpg gossip talk": None, "talk to quest giver": None, "rpg start quest": None, "rpg end quest": None, "move to loot": "Walked to its loot",
+        "move out of enemy contact": "Stepped back", "use bandage": "Used a bandage", "surface": "Swam up for air", "open random item": "Opened something from its bags",
+        "loot": None, "open loot": None, "accept all quests": None, "use": "Used something", "item target": None}
+WITH_NUMBER = {"QuestUpdateAddKillAction", "QuestUpdateCompleteAction", "QuestUpdateFailedTimerAction"}  # of the quest, not its title
+WITHOUT_DETAIL = {"RepairAllAction", "AutoSetTalentsAction", "Unstuck", "UseHearthStoneAction"}
+LAST_ACTS = 50
 ESCAPES = {"\\n": "\n", "\\t": "\t", "\\\\": "\\", "\\0": ""}
 
 
@@ -185,7 +209,7 @@ class Data:
         needed = int(r["needed"]) if r["needed"].isdigit() else 0
         out.update(money=int(r["money"]), played=int(r["totaltime"]), guild="" if r["guild"] == "NULL" else r["guild"],
                    xp=int(r["xp"]) / needed if needed else 0,
-                   talents=self.trees(self.spells(guid), int(r["class"])), skills=self.skills(guid),
+                   talents=self.trees(self.spells(guid), int(r["class"])), skills=self.skills(guid), quests=self.quests(guid),
                    reputation=self.reputation(guid, int(r["race"]), int(r["class"])), **self.belongings(guid))
         wearing = [i for i in out["worn"] if i["display"]]
         out["look"] = self.looks.look(r, {i["place"]: (i["display"], i["type"]) for i in wearing})
@@ -193,6 +217,63 @@ class Data:
         for item in out["worn"] + out["bags"] + out["bank"]:
             item.pop("marks")
         return out
+
+    def quests(self, guid):
+        """The quests in the log with how far each is, and how many are done."""
+        rows = self.query("SELECT s.*, q.* FROM classiccharacters.character_queststatus s JOIN classicmangos.quest_template q ON q.entry = s.quest"
+                          " WHERE s.guid = %d AND s.rewarded = 0 AND s.status IN (1, 3, 5)" % guid)
+        done = self.query("SELECT COUNT(*) AS n FROM classiccharacters.character_queststatus WHERE guid = %d AND rewarded = 1" % guid)
+        wanted = {"item": set(), "creature": set(), "gameobject": set()}
+        for r in rows:
+            for i in "1234":
+                target = int(r["ReqCreatureOrGOId" + i])
+                wanted["item"].add(int(r["ReqItemId" + i]))
+                wanted["gameobject" if target < 0 else "creature"].add(abs(target))
+        names = {kind: {int(n["entry"]): n["name"] for n in self.query("SELECT entry, name FROM classicmangos.%s_template WHERE entry IN (%s)"
+                                                                       % (kind, ",".join(map(str, ids))))} for kind, ids in wanted.items() if ids - {0}}
+        log = []
+        for r in rows:
+            ready, goals = r["status"] == "1", []
+            for i in "1234":
+                target, need = int(r["ReqCreatureOrGOId" + i]), int(r["ReqCreatureOrGOCount" + i])
+                if target and need:
+                    goals.append([r["ObjectiveText" + i] or names["gameobject" if target < 0 else "creature"].get(abs(target), "?"), int(r["mobcount" + i]), need])
+            for i in "1234":
+                item, need = int(r["ReqItemId" + i]), int(r["ReqItemCount" + i])
+                if item and need:
+                    goals.append([names["item"].get(item, "?"), int(r["itemcount" + i]), need])
+            if int(r["SpecialFlags"]) & 2:  # a place to find or an event to see
+                goals.append([r["EndText"] or "Explore or escort", int(ready or r["explored"] != "0"), 1])
+            zone = int(r["ZoneOrSort"])
+            log.append({"id": int(r["quest"]), "title": r["Title"], "level": int(r["QuestLevel"]), "state": QUEST_STATES[r["status"]],
+                        "place": self.name("AreaTable", zone, 11) if zone > 0 else self.name("QuestSort", -zone, 1), "text": r["Objectives"].replace("$B", " "),
+                        "goals": [{"name": n, "have": need if ready else min(have, need), "need": need} for n, have, need in goals]})
+        log.sort(key=lambda q: (["ready", "going", "failed"].index(q["state"]), q["place"], q["level"], q["title"]))
+        return {"log": log, "done": int(done[0]["n"])}
+
+    def acts(self, lines):
+        """What a bot did lately, the latest first, from the lines of "rndbot recent"."""
+        found = [f for f in (line.split("\t") for line in lines) if len(f) == 6 and f[0].isdigit()]
+        numbers = {f[4] for f in found if f[3] in WITH_NUMBER and f[4].isdigit()}
+        titles = {r["entry"]: r["Title"] for r in self.query("SELECT entry, Title FROM classicmangos.quest_template WHERE entry IN (%s)"
+                                                             % ",".join(numbers))} if numbers else {}
+        out = []
+        for first, last, times, what, about, more in found:
+            about = COLORS.sub("", about)
+            said = ACTS.get(what, what[:1].upper() + what[1:] + (" on" if about else ""))  # a spell, mostly
+            if said is None or re.fullmatch("request .*travel target", what) or about == "no destination":
+                continue
+            if what in WITH_NUMBER:
+                about = titles.get(about, about)
+            elif what in WITHOUT_DETAIL:
+                about = ""
+            elif not about:
+                said = {"Died, killed by": "Died", "Moved away from": "Moved away", "On its way to": "Travelled", "Decided to": "Decided where to go"}.get(said, said)
+            act = {"at": int(last), "times": int(times), "what": said, "about": about}
+            if out and (out[-1]["what"], out[-1]["about"]) == (said, about):  # what lay between them was left out
+                act["times"] += out.pop()["times"]
+            out.append(act)
+        return out[:-LAST_ACTS - 1:-1]
 
     def stats(self, r, worn):
         """Attributes by level and gear, without talents and buffs; health and mana as the server last saved them."""

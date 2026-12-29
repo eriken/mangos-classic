@@ -467,6 +467,8 @@ class Handler(BaseHTTPRequestHandler):
             self.auction_house(path.split("/")[3:], parse_qs(query))
         elif path == "/api/tests":
             self.reply(200, self.panel.search(parse_qs(query).get("q", [""])[0]))
+        elif re.fullmatch(r"/api/acts/[A-Za-z]{2,12}", path):
+            self.acts(path.split("/")[3])
         elif re.fullmatch(r"/api/(characters(/(\d{1,9}|[A-Za-z]{2,12}))?|items/\d{1,9})", path):
             self.look_up(path.split("/")[2:], parse_qs(query))
         else:
@@ -506,6 +508,16 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(200, found) if found else self.reply(404, {"error": "There is no such item."})
             self.reply(200, self.auctions.browse(path[0], view if view in ("listed", "sold") else "sale", words, kind, quality, seller, sort,
                                                  order == "desc", int(start) if re.fullmatch("[0-9]{1,6}", start) else 0))
+        except (RuntimeError, OSError, subprocess.SubprocessError) as e:
+            self.reply(500, {"error": str(e)})
+
+    def acts(self, name):
+        """/api/acts/<name> is what that bot did lately. The server keeps it in memory: gone after a restart."""
+        ok, reply = ra("rndbot recent " + name)
+        if not ok:
+            return self.reply(503, {"error": "The server is not running."})
+        try:
+            self.reply(200, {"acts": self.data.acts(reply.splitlines()), "online": "No such bot online" not in reply})
         except (RuntimeError, OSError, subprocess.SubprocessError) as e:
             self.reply(500, {"error": str(e)})
 

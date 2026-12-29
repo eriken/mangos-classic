@@ -191,6 +191,14 @@ select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-
 .panels { display: grid; grid-template-columns: repeat(auto-fit, minmax(270px, 1fr)); gap: 12px; align-items: start; }
 .panels > div { display: grid; gap: 12px; }
 .panel { background: var(--bg); border-radius: 8px; padding: 12px 16px; min-width: 0; }
+.lately { grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr)); margin-top: 22px; }
+.lately .panel { padding-right: 6px; } .lately .long { max-height: 380px; overflow-y: auto; padding-right: 10px; }
+.lately .long:focus-visible { outline: 2px solid var(--accent); }
+.sheet .lately td { overflow-wrap: anywhere; } .sheet .lately td.when { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+.quest { border-top: 1px solid var(--line); padding: 8px 0; font-size: 14px; } .quest:first-child { border-top: 0; padding-top: 0; }
+.quest > div { display: flex; justify-content: space-between; gap: 4px 12px; } .quest b { font-weight: 600; }
+.quest .state { white-space: nowrap; font-size: 13px; font-weight: 600; } .state.ready { color: var(--good); } .state.going { color: var(--dim); } .state.failed { color: var(--bad); }
+.quest .goal { font-size: 13px; color: var(--dim); } .quest .goal.met { color: var(--good); } .goal span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .panel h4 { margin: 0 0 6px; font-size: 14px; font-weight: 600; }
 .sheet .figures td { border: 0; padding: 4px 0; vertical-align: middle; white-space: normal; }
 .sheet .figures td + td { padding-left: 12px; }
@@ -759,6 +767,40 @@ function talentSection(c) {
     : `${count(spent, "point")} spent` + (left > 0 ? `, ${left} still to spend` : "")), el("div", { className: "trees" }, ...c.talents.map(talentTree))];
 }
 
+// ---- quests and what a bot did lately ----
+
+const QUEST_STATE = { ready: "✓ Ready to hand in", going: "In progress", failed: "✗ Failed" };
+function questSection(q) {
+  return el("section", { className: "panel" }, el("h4", {}, `Quests (${q.log.length})`), el("div", { className: "long", id: "quest-log", tabIndex: 0 },
+    ...q.log.map(one => el("div", { className: "quest", title: one.text }, el("div", {}, el("b", {}, one.title), el("span", { className: "state " + one.state }, QUEST_STATE[one.state])),
+      el("p", { className: "sub" }, [one.level > 0 && `Level ${one.level}`, one.place].filter(Boolean).join(", ")),
+      ...one.goals.map(g => el("div", { className: "goal" + (g.have >= g.need ? " met" : "") }, el("span", {}, g.name), el("span", {}, `${g.have} / ${g.need}`))))),
+    !q.log.length && el("p", { className: "sub" }, "The quest log is empty.")), el("p", { className: "sub", style: "margin-top:8px" }, `${count(q.done, "quest")} done before.`));
+}
+// The server keeps these in memory. They are asked for apart from the rest, and more often.
+let acts = { name: "", key: "", node: null };
+function actSection(c) {
+  if (acts.name !== c.name) acts = { name: c.name, key: "", node: el("div", { className: "long", tabIndex: 0 }, el("p", { className: "sub" }, "Loading…")) };
+  return el("section", { className: "panel" }, el("h4", {}, "Last actions"), acts.node);
+}
+async function showActs() {
+  const mine = acts;
+  if (!mine.node?.isConnected || document.hidden) return;
+  let rows, key;
+  try {
+    const r = await api("/api/acts/" + mine.name);
+    key = JSON.stringify(r);
+    rows = r.acts.length ? [el("table", {}, ...r.acts.map(a => el("tr", {}, el("td", { className: "when" }, new Date(a.at * 1000).toLocaleTimeString("en-GB")),
+      el("td", {}, a.what, a.about && " ", a.about && el("b", {}, a.about), a.times > 1 && el("span", { className: "dim" }, ` × ${a.times}`)))))]
+      : [el("p", { className: "sub" }, r.online ? "Nothing yet since the server started." : "Only for bots that are online.")];
+  } catch (e) { key = e.message; rows = [el("p", { className: "sub" }, e.message)]; }
+  // Not while someone selects text in it.
+  if (mine !== acts || key === mine.key || !getSelection().isCollapsed && mine.node.contains(getSelection().anchorNode)) return;
+  mine.key = key;
+  mine.node.replaceChildren(...rows);
+}
+setInterval(showActs, 5000);
+
 const STANDING = { Exalted: "good", Revered: "good", Honored: "good", Friendly: "good", Neutral: "warn", Unfriendly: "bad", Hostile: "bad", Hated: "bad" };
 function characterSheet(c) {
   const spec = talentsOf(c);
@@ -776,6 +818,7 @@ function characterSheet(c) {
       figure("Average item level", el("b", {}, counted.length ? String(Math.round(counted.reduce((n, i) => n + i.level, 0) / counted.length)) : "–")),
       figure("Money", el("b", {}, ...coins(c.money))), figure("Played", el("b", {}, played(c.played)))));
 
+  sheet.append(el("div", { className: "panels lately" }, actSection(c), questSection(c.quests)));
   sheet.append(el("h3", {}, "Stats"), el("div", { className: "panels" }, ...c.stats.map(k => panel(k.kind, k.stats.map(s => [el("td", {}, s.name),
     k.kind === "Attributes" && el("td", { className: "num up", title: "From gear" }, s.gear > 0 && "+" + s.gear), el("td", { className: "num" }, s.value.toLocaleString("en"))])))),
     el("p", { className: "sub", style: "margin-top:8px" }, "By level and gear, without talents and buffs. Green is the part from gear." + (c.online ? " The server saves online characters every half minute." : "")));
@@ -888,6 +931,7 @@ async function showCharacter(id, mine) {
     mark();
     sheet.replaceChildren(characterSheet(data));
     seen = JSON.stringify(data);
+    showActs();
   } catch (e) { if (mine === looked) sheet.replaceChildren(el("div", { className: "notice", role: "alert" }, e.message)); }
   if (mine === looked) $("sheet-scroll").scrollTop = 0;
 }
@@ -909,7 +953,9 @@ setInterval(async () => {
     const data = await api(`/api/characters/${id}`);
     const busy = () => $("tip").matches(":popover-open") || (!getSelection().isCollapsed && sheet.contains(getSelection().anchorNode));
     if (mine !== looked || busy() || seen === JSON.stringify(data)) return;
+    const down = [$("quest-log")?.scrollTop, acts.node?.scrollTop];  // where the two lists were read
     sheet.replaceChildren(characterSheet(data));
+    [$("quest-log").scrollTop, acts.node.scrollTop] = down;
     seen = JSON.stringify(data);
   } catch { /* the server or the panel is restarting: the next round shows it */ }
 }, 15000);
