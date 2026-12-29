@@ -597,6 +597,11 @@ void AreaAura::Update(uint32 diff)
 
         Aura::Update(diff);
 
+        // an object has no aura of its own to stay near to: the bubbles of a fissure under water cast theirs again and again,
+        // and it lasts for its time. Without this it was gone at once, and nobody could breathe there
+        if (GetCasterGuid().IsGameObject())
+            return;
+
         // remove aura if out-of-range from caster (after teleport for example)
         // or caster is isolated or caster no longer has the aura
         // or caster is (no longer) friendly

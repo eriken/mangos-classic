@@ -562,7 +562,8 @@ void Spell::FillTargetMap()
             {
                 if (SpellTargetInfoTable[targetB].type == TARGET_TYPE_UNIT && SpellTargetInfoTable[targetB].enumerator == TARGET_ENUMERATOR_SINGLE)
                     hadTarget = true;
-                if (SpellTargetInfoTable[targetB].enumerator != TARGET_ENUMERATOR_AOE)
+                // the caster holds the aura and spreads it to those around - an object can not, so it gives it to them itself (Bubbly Fissure)
+                if (SpellTargetInfoTable[targetB].enumerator != TARGET_ENUMERATOR_AOE || !m_caster)
                     SetTargetMap(SpellEffectIndex(i), targetB, true, targetingData);
             }
             if (!hadTarget && m_caster) // if no single targeting available use caster as default
