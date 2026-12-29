@@ -197,6 +197,10 @@ void Unit::UpdateMaxPower(Powers power)
     value += GetModifierValue(unitMod, TOTAL_VALUE) +  bonusPower;
     value *= GetModifierValue(unitMod, TOTAL_PCT);
 
+    // Nor does an enchantment give a warrior or rogue mana: they never regain any, and a bot waited for it for days.
+    if (power == POWER_MANA && !create_power && IsPlayer())
+        value = 0.f;
+
     SetMaxPower(power, uint32(std::round(value)));
 }
 
