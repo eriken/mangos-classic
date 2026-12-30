@@ -16,6 +16,7 @@ import os
 import re
 import shutil
 import signal
+import socketserver
 import struct
 import subprocess
 import sys
@@ -556,6 +557,16 @@ class Handler(BaseHTTPRequestHandler):
         self.reply(200 if ok else 409, {"message": message} if ok else {"error": message})
 
 
+class WebServer(ThreadingHTTPServer):
+    daemon_threads = True
+
+    def server_bind(self):
+        # HTTPServer looks up the name of its address here. Nothing uses it, but macOS may ask the
+        # local network: a permission prompt for "Python", and a start that takes half a minute.
+        socketserver.TCPServer.server_bind(self)
+        self.server_name, self.server_port = self.server_address[:2]
+
+
 def main():
     parser = argparse.ArgumentParser(description="A local web page for the server, the bot tests and characters.")
     parser.add_argument("--port", type=int, default=8090)
@@ -567,10 +578,9 @@ def main():
     Handler.auctions = Auctions(Handler.data)
     Handler.hosts = ("127.0.0.1:%d" % args.port, "localhost:%d" % args.port)
     try:
-        web = ThreadingHTTPServer(("127.0.0.1", args.port), Handler)
+        web = WebServer(("127.0.0.1", args.port), Handler)
     except OSError as e:
         sys.exit("panel.py: can't use port %d: %s" % (args.port, e.strerror))
-    web.daemon_threads = True
     url = "http://127.0.0.1:%d/" % args.port
     print("Panel: %s (Ctrl-C stops the panel, not the server)" % url, flush=True)
     if args.open:
