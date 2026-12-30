@@ -28,6 +28,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs
 
 sys.dont_write_bytecode = True  # no __pycache__ in the repo
+from job import Job  # noqa: E402
 from panel_art import ART, FOLDER  # noqa: E402
 from panel_auctions import Auctions
 from panel_data import Data  # noqa: E402
@@ -355,9 +356,10 @@ class Panel:
                        WOW_UNATTENDED="1",  # picks the realm by itself, and reconnects
                        WOW_BG="0",  # but somebody looks at it: opens in front, and other windows can cover it
                        WOW_WIN="1280x800")
-            with open(os.path.join(SERVER, "logs", "watch-stdout.log"), "w") as log:
-                self.watching = subprocess.Popen([BENILLA], cwd=home, env=env, stdin=subprocess.DEVNULL,
-                                                 stdout=log, stderr=log, start_new_session=True)
+            try:
+                self.watching = Job("watch", [BENILLA], home, os.path.join(SERVER, "logs", "watch-stdout.log"), env)
+            except OSError as e:
+                return False, str(e)
             with open(os.path.join(SERVER, "run", "watch.pid"), "w") as f:
                 f.write(str(self.watching.pid))
             threading.Thread(target=self.spectate_from_start, args=(self.watching, name), daemon=True).start()
@@ -370,27 +372,21 @@ class Panel:
         while time.time() < until:
             time.sleep(0.5)
             with self.watch_lock:
-                if self.watching is not benilla or benilla.poll() is not None:
+                if self.watching is not benilla or not benilla.is_running():
                     return
                 if NO_SPECTATOR not in ra("spectate " + name)[1]:
                     return
 
     def is_watching(self):
         if self.watching:
-            return self.watching.poll() is None
+            return self.watching.is_running()
         pid = self.pid_of("watch")  # started by an earlier panel
         return bool(pid) and run(["ps", "-o", "comm=", "-p", str(pid)], 5)[1] == BENILLA
 
     def stop_watching(self):
         """The account can be in the game once, so a second benilla would throw out the first."""
         if self.watching:
-            if self.watching.poll() is None:
-                self.watching.terminate()
-                try:
-                    self.watching.wait(5)
-                except subprocess.TimeoutExpired:
-                    self.watching.kill()
-                    self.watching.wait()
+            self.watching.stop(5)
             self.watching = None
         elif self.is_watching():
             os.kill(self.pid_of("watch"), signal.SIGTERM)

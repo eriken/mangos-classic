@@ -100,6 +100,9 @@ singleplayer/bottest.sh <test>...                 # run them on the server (star
   about 3 s: `MoveMapGen <map> --tile Y,X` with the other options from `extract.sh`, in a scratch `--workdir` with links to
   `server/data`'s folders and an empty `mmaps/`; then copy the `.mmtile` over with the server stopped. Bridges in `offmesh.txt`
   don't work for bots: they are flagged as magma and steep ground too, which bots refuse.
+- The panel, both servers and the client that Watch opens each run as a launchd job of their own (`job.py`, labels
+  `wow-classic.*`). Started from a shell in an app they belong to that app's group, and once the app has updated itself macOS
+  clears the whole group away when its last window closes (2026-12-30: closing a Watch window stopped all three).
 - `server.sh start` runs `configure.sh` first, so the config always matches our overrides. mangosd
   opens its port before it loads the world, so readiness is its `SERVER STARTUP TIME` log line: about
   100 s on the first start (the bots' equipment cache), about 16 s after. `stop` takes about 20 s while

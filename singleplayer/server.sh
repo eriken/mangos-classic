@@ -34,9 +34,8 @@ listening() { lsof -nP -iTCP:"$1" -sTCP:LISTEN >/dev/null 2>&1; }
 
 start_one() {  # start_one <name> <args...>
   local name="$1"; shift
-  # exec keeps one process from here on, so $! is the server's own pid, not a wrapper's.
-  ( cd "$SERVER/bin" && exec nohup "./$name" "$@" < /dev/null > "$LOGS/$name-stdout.log" 2>&1 ) &
-  echo $! > "$RUN/$name.pid"
+  "$REPO/singleplayer/job.py" "$name" "$SERVER/bin" "$LOGS/$name-stdout.log" "$SERVER/bin/$name" "$@" > "$RUN/$name.pid" \
+    || die "$name did not start (log: $LOGS/$name-stdout.log)"
   sleep 1
   [[ "$(ps -p "$(cat "$RUN/$name.pid")" -o comm= 2>/dev/null)" == *"$name" ]] \
     || die "$name did not start as pid $(cat "$RUN/$name.pid") (log: $LOGS/$name-stdout.log)"
@@ -88,8 +87,8 @@ start_panel() {  # never fails the caller: the server is fine without its web pa
       || echo "panel: not started, port $PANEL_PORT is in use"
     return 0
   fi
-  nohup python3 "$REPO/singleplayer/panel.py" --port "$PANEL_PORT" < /dev/null > "$LOGS/panel-stdout.log" 2>&1 &
-  echo $! > "$RUN/panel.pid"
+  "$REPO/singleplayer/job.py" panel "$REPO/singleplayer" "$LOGS/panel-stdout.log" \
+    python3 "$REPO/singleplayer/panel.py" --port "$PANEL_PORT" > "$RUN/panel.pid" || true
   local waited=0
   until listening "$PANEL_PORT"; do
     if [[ -z "$(pid_of panel)" ]] || (( waited >= 10 )); then
