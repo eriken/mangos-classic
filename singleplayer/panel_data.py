@@ -61,6 +61,7 @@ ACTS = {"KillCreature": "Killed", "StoreLootAction": "Looted", "BuyAction": "Bou
 WITH_NUMBER = {"QuestUpdateAddKillAction", "QuestUpdateCompleteAction", "QuestUpdateFailedTimerAction"}  # of the quest, not its title
 WITHOUT_DETAIL = {"RepairAllAction", "AutoSetTalentsAction", "Unstuck", "UseHearthStoneAction"}
 LAST_ACTS = 50
+LAST_DEATHS = 10
 ESCAPES = {"\\n": "\n", "\\t": "\t", "\\\\": "\\", "\\0": ""}
 
 
@@ -211,6 +212,9 @@ class Data:
                    xp=int(r["xp"]) / needed if needed else 0,
                    talents=self.trees(self.spells(guid), int(r["class"])), skills=self.skills(guid), quests=self.quests(guid),
                    reputation=self.reputation(guid, int(r["race"]), int(r["class"])), **self.belongings(guid))
+        # The log has bots only.
+        died = deaths.read_deaths({r["name"]})[0][:-LAST_DEATHS - 1:-1] if r["bot"] == "1" else []
+        out["died"] = [{"at": d["at"].strftime("%d %b %H:%M"), **{k: d[k] for k in ("level", "zone", "cause", "doing", "attackers")}} for d in died]
         wearing = [i for i in out["worn"] if i["display"]]
         out["look"] = self.looks.look(r, {i["place"]: (i["display"], i["type"]) for i in wearing})
         out["stats"] = self.stats(r, out["worn"])

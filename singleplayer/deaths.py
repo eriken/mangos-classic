@@ -43,6 +43,8 @@ def read_deaths(names):
         for row in csv.reader(f):
             if len(row) < 14:
                 continue
+            if begins and row[1] not in names:  # first, as reading the time of every line takes long
+                continue
             at = datetime.datetime.strptime(row[0][:19], "%Y-%m-%d %H:%M:%S")
             begins = begins or at
             if row[1] not in names:

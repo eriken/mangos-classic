@@ -195,6 +195,7 @@ select { font: inherit; padding: 6px 8px; border: 1px solid var(--line); border-
 .lately .panel { padding-right: 6px; } .lately .long { max-height: 380px; overflow-y: auto; padding-right: 10px; }
 .lately .long:focus-visible { outline: 2px solid var(--accent); }
 .sheet .lately td { overflow-wrap: anywhere; } .sheet .lately td.when { white-space: nowrap; color: var(--dim); font-variant-numeric: tabular-nums; }
+.died { margin-top: 12px; } .died table { margin-top: 0 !important; } .sheet .died td.medium:nth-child(3) { white-space: nowrap; }
 .quest { border-top: 1px solid var(--line); padding: 8px 0; font-size: 14px; } .quest:first-child { border-top: 0; padding-top: 0; }
 .quest > div { display: flex; justify-content: space-between; gap: 4px 12px; } .quest b { font-weight: 600; }
 .quest .state { white-space: nowrap; font-size: 13px; font-weight: 600; } .state.ready { color: var(--good); } .state.going { color: var(--dim); } .state.failed { color: var(--bad); }
@@ -819,6 +820,8 @@ function characterSheet(c) {
       figure("Money", el("b", {}, ...coins(c.money))), figure("Played", el("b", {}, played(c.played)))));
 
   sheet.append(el("div", { className: "panels lately" }, actSection(c), questSection(c.quests)));
+  if (c.bot) sheet.append(el("section", { className: "panel died" }, el("h4", {}, "Last deaths"),
+    c.died.length ? deathTable(c.died, "bot") : el("p", { className: "sub" }, "None in the log.")));
   sheet.append(el("h3", {}, "Stats"), el("div", { className: "panels" }, ...c.stats.map(k => panel(k.kind, k.stats.map(s => [el("td", {}, s.name),
     k.kind === "Attributes" && el("td", { className: "num up", title: "From gear" }, s.gear > 0 && "+" + s.gear), el("td", { className: "num" }, s.value.toLocaleString("en"))])))),
     el("p", { className: "sub", style: "margin-top:8px" }, "By level and gear, without talents and buffs. Green is the part from gear." + (c.online ? " The server saves online characters every half minute." : "")));
@@ -1151,9 +1154,10 @@ async function showMetrics() {
   });
 }
 function deathTable(deaths, by) {
-  return el("table", { style: "margin-top:12px" }, el("thead", {}, el("tr", {}, ...["When", by !== "bot" && "Bot", by !== "zone" && "Where", "Killed by", "On the way to", "Attackers"].filter(Boolean)
-    .map(t => el("th", { className: ["Where", "Attackers", "On the way to"].includes(t) ? "medium" : "", style: t === "Attackers" ? "" : "text-align:left;padding-left:0" }, t)))),
+  return el("table", { style: "margin-top:12px" }, el("thead", {}, el("tr", {}, ...["When", by !== "bot" && "Bot", by === "bot" && "Level", by !== "zone" && "Where", "Killed by", "On the way to", "Attackers"].filter(Boolean)
+    .map(t => el("th", { className: ["Where", "Attackers", "On the way to"].includes(t) ? "medium" : "", style: t === "Attackers" ? "" : "text-align:left;padding:0 14px 0 0" }, t)))),
     el("tbody", {}, ...deaths.map(d => el("tr", {}, cell(d.at), by !== "bot" && el("td", {}, el("a", { href: "#metrics/character/" + d.id }, d.bot), el("span", { className: "sub" }, `  ${Math.floor(d.level)} ${d.class}`)),
+      by === "bot" && cell(d.level),
       by !== "zone" && cell(d.zone, "medium"), cell(d.cause), cell(d.doing, "medium"), cell(d.attackers, "num medium")))));
 }
 // The deaths behind a row, over the page.
