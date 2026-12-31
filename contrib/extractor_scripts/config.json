@@ -14,6 +14,10 @@
 		"2713": {
 			"_Info": "Darnassus - the ramp down to the rogue trainers (.go c id 4163) is cut in two at 4",
 			"walkableClimb": 5.0
+		},
+		"3526": {
+			"_Info": "Raynewood Retreat - the ramp up to Keeper Ordanus (.go c id 4273) is cut off from the ground at 4",
+			"walkableClimb": 5.0
 		}
 	},
 	"429": {
