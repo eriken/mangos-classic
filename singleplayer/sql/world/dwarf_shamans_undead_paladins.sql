@@ -64,7 +64,7 @@ CREATE TEMPORARY TABLE new_trainers (entry INT, guid INT, origin INT, name VARCH
 INSERT INTO new_trainers VALUES
   (190001, 5400001, 926,  'Hilda Windbraid',   7, 7382,  3173, 4516, -6117.5, 386.5,  395.6, 5.6),   -- Anvilmar
   (190002, 5400002, 1232, 'Torvald Stonecall', 7, 7001,  3173, 4516, -5589.8, -539.8, 403.6, 0.6),   -- Kharanos
-  (190003, 5400003, 5149, 'Orrin Skybeard',    7, 6845,  3344, 4516, -4597.5, -898.5, 502.9, 4.3),   -- Ironforge
+  (190003, 5400003, 5149, 'Orrin Skybeard',    7, 6845,  3344, 4516, -4599.0, -899.5, 502.9, 4.3),   -- Ironforge
   (190004, 5400004, 2123, 'Brother Aldwin',    2, 2614,  1232, 4677, 1843.5,  1630.5, 97.0,  5.6),   -- Deathknell
   (190005, 5400005, 2129, 'Sister Merrin',     2, 2658,  1232, 4677, 2268.6,  247.6,  41.2,  3.3),   -- Brill
   (190006, 5400006, 4607, 'Osric the Unbowed', 2, 10474, 5149, 4677, 1780.0,  403.5,  -57.1, 2.2);   -- Undercity
