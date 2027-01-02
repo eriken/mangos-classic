@@ -3955,9 +3955,25 @@ void Spell::SendCastResult(Player const* caster, SpellEntry const* spellInfo, Sp
     caster->GetSession()->SendPacket(data);
 }
 
+// The fire damage of Flametongue Weapon and Totem, for which the shaman makes no move: with each hit it broke off the swing for the
+// gesture of a shock, burning hands and all. Those come from the cast, which the client plays on the unit named as the caster.
+static bool IsFlametongueAttack(SpellEntry const* spellInfo)
+{
+    switch (spellInfo->Id)
+    {
+        case 10444:
+        case 16368:
+        case 29469:
+        case 29470:
+            return true;
+        default:
+            return false;
+    }
+}
+
 void Spell::SendSpellStart() const
 {
-    if (!IsNeedSendToClient())
+    if (!IsNeedSendToClient() || IsFlametongueAttack(m_spellInfo))
         return;
 
     DEBUG_FILTER_LOG(LOG_FILTER_SPELL_CAST, "Sending SMSG_SPELL_START id=%u", m_spellInfo->Id);
@@ -4015,14 +4031,17 @@ void Spell::SendSpellGo()
 
     WorldPacket data(SMSG_SPELL_GO, 53);                    // guess size
 
-    if (m_castItemGuid)
+    // Without a unit as the caster only the flames where it hits are left, and their sound
+    const bool withoutCaster = m_trueCaster->IsGameObject() || IsFlametongueAttack(m_spellInfo);
+
+    if (m_castItemGuid && !IsFlametongueAttack(m_spellInfo))
         data << m_castItemGuid.WriteAsPacked();
     else if (m_spellInfo->HasAttribute(SPELL_ATTR_EX2_RETAIN_ITEM_CAST) && m_forwardedCastItemGuid)
         data << m_forwardedCastItemGuid.WriteAsPacked();
     else
         data << m_trueCaster->GetPackGUID();
 
-    if (m_trueCaster->IsGameObject()) // write empty guid if GO
+    if (withoutCaster)                                      // write empty guid
         data << ObjectGuid().WriteAsPacked();
     else
         data << m_caster->GetPackGUID();
